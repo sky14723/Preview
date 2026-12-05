@@ -1,0 +1,17 @@
+{
+  "version": "1.0.1",
+  "published": "2026-12-05T07:17:01Z",
+  "notes": "",
+  "files": {
+    "win-x64": {
+      "url": "https://github.com/z3ro2201/Preview/releases/download/v1.0.1/Preview-1.0.1-win-x64.zip",
+      "sha256": "3d0c725c89f335515057ac829e150203e8c7f3425a5ea3b116ce4799876df4df",
+      "size": 36617069
+    },
+    "win-arm64": {
+      "url": "https://github.com/z3ro2201/Preview/releases/download/v1.0.1/Preview-1.0.1-win-arm64.zip",
+      "sha256": "4a126068ac1cedb55c91b34cd291b6b31a357cc53185912719b5d1dea042de83",
+      "size": 35905444
+    }
+  }
+}
