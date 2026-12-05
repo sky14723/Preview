@@ -85,7 +85,7 @@ public static class ArchiveStore
             legacy = Encoding.Latin1;
         }
 
-        return ReaderOptions.ForEncoding(new ArchiveEncoding { Default = legacy });
+        return new ReaderOptions { ArchiveEncoding = new ArchiveEncoding { Default = legacy } };
     }
 
     private static Opened Get(string archivePath)
@@ -98,7 +98,7 @@ public static class ArchiveStore
                 return existing;
             }
 
-            var opened = new Opened(ArchiveFactory.OpenArchive(archivePath, Options()));
+            var opened = new Opened(ArchiveFactory.Open(archivePath, Options()));
             s_open[archivePath] = opened;
 
             // Keep at most a few archives open.
