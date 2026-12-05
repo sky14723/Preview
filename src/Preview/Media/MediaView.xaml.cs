@@ -29,7 +29,7 @@ public sealed partial class MediaView : UserControl
 
     public static readonly string[] AudioExtensions =
     [
-        ".mp3", ".m4a", ".aac", ".wav", ".flac", ".ogg", ".opus", ".wma",
+        ".mp3", ".m4a", ".aac", ".wav", ".flac", ".ogg", ".opus", ".wma", ".mid", ".midi", ".rmi",
     ];
 
     private MediaPlayer? _player;

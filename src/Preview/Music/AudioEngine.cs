@@ -73,19 +73,26 @@ internal sealed partial class AudioEngine : IDisposable
     /// <summary>Moved on to the prepared next song by itself (gapless or crossfade); the path of the new song.</summary>
     public event Action<string>? Advanced;
 
-    public bool HasSource => _input is not null;
-    public bool IsPlaying => _playing && _input is not null;
-    public TimeSpan Duration => _input?.Duration ?? TimeSpan.Zero;
+    public bool HasSource => _input is not null || _midiOpen;
+    public bool IsPlaying => _playing && (_input is not null || _midiOpen);
+    public TimeSpan Duration => _midiOpen ? MidiLength : _input?.Duration ?? TimeSpan.Zero;
 
     public TimeSpan Position
     {
         get
         {
+            if (_midiOpen) return MidiPosition;
             try { return _input?.Position ?? TimeSpan.Zero; }
             catch { return TimeSpan.Zero; }
         }
         set
         {
+            if (_midiOpen)
+            {
+                MidiSeek(value);
+                return;
+            }
+
             if (_input is not { } input) return;
             var target = value < TimeSpan.Zero ? TimeSpan.Zero : value;
             if (input.Duration > TimeSpan.Zero && target > input.Duration) target = input.Duration;
@@ -284,6 +291,7 @@ internal sealed partial class AudioEngine : IDisposable
     private void ApplyGain()
     {
         double level = _muted ? 0 : _volume * _sleepFade;
+        if (_midiOpen) SetMidiVolume(level);
         if (_input is { } input)
         {
             try { input.OutgoingGain = level * _fadeIn; } catch { }
@@ -307,7 +315,14 @@ internal sealed partial class AudioEngine : IDisposable
         CancelNext();
         FinishFade();
         DisposeInput();
+        CloseMidi();
         SetPlaying(false);
+
+        if (IsMidi(path))
+        {
+            OpenMidi(path, autoPlay, start);
+            return;
+        }
 
         try
         {
@@ -356,6 +371,12 @@ internal sealed partial class AudioEngine : IDisposable
 
     public void Play()
     {
+        if (_midiOpen)
+        {
+            MidiPlay();
+            return;
+        }
+
         if (_graph is null || _input is null) return;
         try
         {
@@ -371,6 +392,8 @@ internal sealed partial class AudioEngine : IDisposable
 
     public void Pause()
     {
+        if (_midiOpen) MidiPause();
+
         try
         {
             _graph?.Stop();
@@ -385,6 +408,7 @@ internal sealed partial class AudioEngine : IDisposable
     /// <summary>Stops and forgets the current song.</summary>
     public void Close()
     {
+        CloseMidi();
         _openVersion++;
         CancelNext();
         FinishFade();
@@ -400,7 +424,7 @@ internal sealed partial class AudioEngine : IDisposable
         _playing = playing;
         try
         {
-            _smtc.PlaybackStatus = _input is null && !playing ? MediaPlaybackStatus.Stopped
+            _smtc.PlaybackStatus = _input is null && !_midiOpen && !playing ? MediaPlaybackStatus.Stopped
                 : playing ? MediaPlaybackStatus.Playing : MediaPlaybackStatus.Paused;
         }
         catch
@@ -431,6 +455,7 @@ internal sealed partial class AudioEngine : IDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        CloseMidi();
         TearDownGraph();
         try
         {
