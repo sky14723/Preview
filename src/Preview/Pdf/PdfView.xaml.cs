@@ -119,10 +119,13 @@ public sealed partial class PdfView : UserControl
         SyncThumbSelection(0);
         Scroller.ChangeView(0, 0, null, true);
         Scroller.Focus(FocusState.Programmatic);
+        await OnOpenedExtrasAsync(path);
     }
 
     public void Close()
     {
+        RememberPage();
+        ClearExtras();
         _searchCts?.Cancel();
         _searchCts = null;
         _lastQuery = null;
@@ -385,7 +388,8 @@ public sealed partial class PdfView : UserControl
 
     private void ThumbToggle_Click(object sender, RoutedEventArgs e)
     {
-        ThumbList.Visibility = ThumbToggle.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        if (ThumbToggle.IsChecked == true) OutlineToggle.IsChecked = false;
+        UpdateSidePanels();
     }
 
     // ---- Search -----------------------------------------------------------
@@ -528,6 +532,10 @@ public sealed partial class PdfView : UserControl
             case VirtualKey.F3:
                 _ = FindAsync(backwards: IsDown(VirtualKey.Shift));
                 break;
+            case VirtualKey.C when ctrl && IsDown(VirtualKey.Shift):
+                SelectToggle.IsChecked = SelectToggle.IsChecked != true;
+                SelectToggle_Click(SelectToggle, new RoutedEventArgs());
+                break;
             case VirtualKey.Escape when SearchBar.Visibility == Visibility.Visible:
                 CloseSearch();
                 break;
@@ -610,6 +618,7 @@ public sealed partial class PdfView : UserControl
         var chrome = on ? Visibility.Collapsed : Visibility.Visible;
         Toolbar.Visibility = chrome;
         StatusBar.Visibility = chrome;
-        ThumbList.Visibility = !on && ThumbToggle.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        _fullScreen = on;
+        UpdateSidePanels();
     }
 }

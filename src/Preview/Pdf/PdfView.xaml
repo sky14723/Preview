@@ -79,9 +79,24 @@
                     <FontIcon Glyph="&#xE8A9;" />
                 </AppBarToggleButton.Icon>
             </AppBarToggleButton>
+            <AppBarToggleButton x:Name="OutlineToggle" Click="OutlineToggle_Click" Label="목차" ToolTipService.ToolTip="목차(책갈피) 보기">
+                <AppBarToggleButton.Icon>
+                    <FontIcon Glyph="&#xE8FD;" />
+                </AppBarToggleButton.Icon>
+            </AppBarToggleButton>
             <AppBarButton Click="Find_Click" Label="찾기" ToolTipService.ToolTip="찾기 (Ctrl+F)">
                 <AppBarButton.Icon>
                     <FontIcon Glyph="&#xE721;" />
+                </AppBarButton.Icon>
+            </AppBarButton>
+            <AppBarToggleButton x:Name="SelectToggle" Click="SelectToggle_Click" Label="글자 선택" ToolTipService.ToolTip="끌어서 고른 글자를 복사 (Ctrl+Shift+C)">
+                <AppBarToggleButton.Icon>
+                    <FontIcon Glyph="&#xE8E9;" />
+                </AppBarToggleButton.Icon>
+            </AppBarToggleButton>
+            <AppBarButton Click="CopyPageText_Click" Label="쪽 글자 복사" ToolTipService.ToolTip="지금 쪽의 글자를 모두 복사">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE8C8;" />
                 </AppBarButton.Icon>
             </AppBarButton>
         </CommandBar>
@@ -150,6 +165,19 @@
             </ListView.ItemTemplate>
         </ListView>
 
+        <ListView
+            x:Name="OutlineList"
+            Grid.Row="2"
+            Grid.Column="0"
+            Width="240"
+            Padding="0,8"
+            BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+            BorderThickness="0,0,1,0"
+            IsItemClickEnabled="True"
+            ItemClick="OutlineList_ItemClick"
+            SelectionMode="Single"
+            Visibility="Collapsed" />
+
         <ScrollViewer
             x:Name="Scroller"
             Grid.Row="2"
@@ -184,6 +212,19 @@
                 </ItemsRepeater.ItemTemplate>
             </ItemsRepeater>
         </ScrollViewer>
+
+        <Canvas
+            x:Name="SelectionCanvas"
+            Grid.Row="2"
+            Grid.Column="1"
+            IsHitTestVisible="False">
+            <Rectangle
+                x:Name="SelectionRect"
+                Fill="#330078D4"
+                Stroke="#FF0078D4"
+                StrokeThickness="1"
+                Visibility="Collapsed" />
+        </Canvas>
 
         <TextBlock
             x:Name="Message"

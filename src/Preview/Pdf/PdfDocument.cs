@@ -184,6 +184,100 @@ public sealed class PdfDocument : IDisposable
         return results;
     }
 
+    /// <summary>The table of contents: level (0 = top), title and page, in reading order. Up to 2000 entries.</summary>
+    public unsafe List<(int Level, string Title, int Page)> GetOutline()
+    {
+        var list = new List<(int, string, int)>();
+        lock (Gate)
+        {
+            if (_doc == 0) return list;
+            void Walk(nint parent, int level)
+            {
+                if (level > 12) return;
+                for (nint bm = Pdfium.FPDFBookmark_GetFirstChild(_doc, parent); bm != 0 && list.Count < 2000; bm = Pdfium.FPDFBookmark_GetNextSibling(_doc, bm))
+                {
+                    string title = string.Empty;
+                    uint bytes = Pdfium.FPDFBookmark_GetTitle(bm, null, 0);
+                    if (bytes > 2 && bytes < 1 << 16)
+                    {
+                        var buffer = new char[bytes / 2];
+                        fixed (char* b = buffer) Pdfium.FPDFBookmark_GetTitle(bm, b, bytes);
+                        title = new string(buffer).TrimEnd('\0').Trim();
+                    }
+
+                    nint dest = Pdfium.FPDFBookmark_GetDest(_doc, bm);
+                    if (dest == 0 && Pdfium.FPDFBookmark_GetAction(bm) is var action and not 0) dest = Pdfium.FPDFAction_GetDest(_doc, action);
+                    int page = dest == 0 ? -1 : Pdfium.FPDFDest_GetDestPageIndex(_doc, dest);
+                    list.Add((level, title.Length > 0 ? title : "(제목 없음)", page));
+                    Walk(bm, level + 1);
+                }
+            }
+
+            Walk(0, 0);
+        }
+
+        return list;
+    }
+
+    /// <summary>All the text on a page.</summary>
+    public unsafe string GetPageText(int index)
+    {
+        lock (Gate)
+        {
+            if (_doc == 0) return string.Empty;
+            nint page = Pdfium.FPDF_LoadPage(_doc, index);
+            if (page == 0) return string.Empty;
+            nint text = Pdfium.FPDFText_LoadPage(page);
+            try
+            {
+                if (text == 0) return string.Empty;
+                int count = Pdfium.FPDFText_CountChars(text);
+                if (count <= 0) return string.Empty;
+                var buffer = new char[count + 1];
+                int written;
+                fixed (char* b = buffer) written = Pdfium.FPDFText_GetText(text, 0, count, (ushort*)b);
+                return new string(buffer, 0, Math.Max(0, written - 1)).Replace("\r\n", "\n").Replace('\r', '\n').Replace("\n", "\r\n");
+            }
+            finally
+            {
+                if (text != 0) Pdfium.FPDFText_ClosePage(text);
+                Pdfium.FPDF_ClosePage(page);
+            }
+        }
+    }
+
+    /// <summary>The text inside a rectangle given in displayed points (top-left origin, as on screen).</summary>
+    public unsafe string GetTextInRect(int index, Rect rect)
+    {
+        lock (Gate)
+        {
+            if (_doc == 0) return string.Empty;
+            nint page = Pdfium.FPDF_LoadPage(_doc, index);
+            if (page == 0) return string.Empty;
+            nint text = Pdfium.FPDFText_LoadPage(page);
+            try
+            {
+                if (text == 0) return string.Empty;
+                var size = PageSizes[index];
+                int devW = (int)Math.Round(size.Width * 100), devH = (int)Math.Round(size.Height * 100);
+                Pdfium.FPDF_DeviceToPage(page, 0, 0, devW, devH, 0, (int)(rect.X * 100), (int)(rect.Y * 100), out double x1, out double y1);
+                Pdfium.FPDF_DeviceToPage(page, 0, 0, devW, devH, 0, (int)((rect.X + rect.Width) * 100), (int)((rect.Y + rect.Height) * 100), out double x2, out double y2);
+                double left = Math.Min(x1, x2), right = Math.Max(x1, x2), top = Math.Max(y1, y2), bottom = Math.Min(y1, y2);
+                int needed = Pdfium.FPDFText_GetBoundedText(text, left, top, right, bottom, null, 0);
+                if (needed <= 0) return string.Empty;
+                var buffer = new char[needed + 1];
+                int written;
+                fixed (char* b = buffer) written = Pdfium.FPDFText_GetBoundedText(text, left, top, right, bottom, (ushort*)b, buffer.Length);
+                return new string(buffer, 0, Math.Clamp(written, 0, buffer.Length)).TrimEnd('\0').Replace("\r\n", "\n").Replace('\r', '\n').Replace("\n", "\r\n");
+            }
+            finally
+            {
+                if (text != 0) Pdfium.FPDFText_ClosePage(text);
+                Pdfium.FPDF_ClosePage(page);
+            }
+        }
+    }
+
     public void Dispose()
     {
         lock (Gate)

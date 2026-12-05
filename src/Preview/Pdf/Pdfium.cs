@@ -89,4 +89,39 @@ internal static partial class Pdfium
 
     [LibraryImport(Lib)]
     public static partial int FPDFText_GetRect(nint textPage, int rectIndex, out double left, out double top, out double right, out double bottom);
+
+    // ---- Outline (bookmarks) and text ----------------------------------------------------
+
+    [LibraryImport(Lib)]
+    public static partial nint FPDFBookmark_GetFirstChild(nint document, nint bookmark);
+
+    [LibraryImport(Lib)]
+    public static partial nint FPDFBookmark_GetNextSibling(nint document, nint bookmark);
+
+    [LibraryImport(Lib)]
+    public static unsafe partial uint FPDFBookmark_GetTitle(nint bookmark, void* buffer, uint bufferLength);
+
+    [LibraryImport(Lib)]
+    public static partial nint FPDFBookmark_GetDest(nint document, nint bookmark);
+
+    [LibraryImport(Lib)]
+    public static partial nint FPDFBookmark_GetAction(nint bookmark);
+
+    [LibraryImport(Lib)]
+    public static partial nint FPDFAction_GetDest(nint document, nint action);
+
+    [LibraryImport(Lib)]
+    public static partial int FPDFDest_GetDestPageIndex(nint document, nint dest);
+
+    [LibraryImport(Lib)]
+    public static partial int FPDFText_CountChars(nint textPage);
+
+    [LibraryImport(Lib)]
+    public static unsafe partial int FPDFText_GetText(nint textPage, int startIndex, int count, ushort* result);
+
+    [LibraryImport(Lib)]
+    public static unsafe partial int FPDFText_GetBoundedText(nint textPage, double left, double top, double right, double bottom, ushort* buffer, int bufferLength);
+
+    [LibraryImport(Lib)]
+    public static partial int FPDF_DeviceToPage(nint page, int startX, int startY, int sizeX, int sizeY, int rotate, int deviceX, int deviceY, out double pageX, out double pageY);
 }
