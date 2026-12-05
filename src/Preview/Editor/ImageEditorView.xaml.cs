@@ -78,7 +78,7 @@ public sealed partial class ImageEditorView : UserControl
     public event EventHandler<string?>? CloseRequested;
 
     /// <summary>Needed for the file pickers.</summary>
-    public WindowId OwnerWindow { get; set; }
+    public Microsoft.UI.WindowId OwnerWindow { get; set; }
 
     private string? _lastSavedPath;
 
