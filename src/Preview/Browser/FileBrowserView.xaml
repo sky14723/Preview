@@ -335,6 +335,9 @@
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <Button x:Name="BackButton" Grid.Column="0" Click="Back_Click" Style="{StaticResource NavButtonStyle}" ToolTipService.ToolTip="뒤로 (Alt+←)">
                 <StackPanel Orientation="Horizontal" Spacing="6">
@@ -367,7 +370,29 @@
                 VerticalAlignment="Center"
                 KeyDown="AddressBox_KeyDown"
                 PlaceholderText="폴더 경로" />
-            <StackPanel Grid.Column="6" Margin="12,0,0,0" Orientation="Horizontal" Spacing="4" ToolTipService.ToolTip="아이콘 크기 (Alt 또는 Ctrl + 마우스 휠)">
+            <TextBox
+                x:Name="SearchBox"
+                Grid.Column="6"
+                Width="220"
+                Margin="8,0,0,0"
+                VerticalAlignment="Center"
+                KeyDown="SearchBox_KeyDown"
+                PlaceholderText="이 폴더에서 찾기 (Ctrl+F)"
+                TextChanged="SearchBox_TextChanged"
+                ToolTipService.ToolTip="이름으로 거르기. Enter를 누르면 하위 폴더까지 찾아요." />
+            <Button x:Name="FavoritesButton" Grid.Column="7" Margin="4,0,0,0" Click="Favorites_Click" Style="{StaticResource NavButtonStyle}" ToolTipService.ToolTip="즐겨찾기 폴더">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <FontIcon x:Name="FavoritesGlyph" FontSize="14" Glyph="&#xE734;" />
+                    <TextBlock Text="즐겨찾기" />
+                </StackPanel>
+            </Button>
+            <Button Grid.Column="8" Click="Recent_Click" Style="{StaticResource NavButtonStyle}" ToolTipService.ToolTip="최근 연 파일">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <FontIcon FontSize="14" Glyph="&#xE81C;" />
+                    <TextBlock Text="최근" />
+                </StackPanel>
+            </Button>
+            <StackPanel Grid.Column="9" Margin="12,0,0,0" Orientation="Horizontal" Spacing="4" ToolTipService.ToolTip="아이콘 크기 (Alt 또는 Ctrl + 마우스 휠)">
                 <FontIcon VerticalAlignment="Center" FontSize="14" Glyph="&#xE71F;" />
                 <Slider
                     x:Name="SizeSlider"

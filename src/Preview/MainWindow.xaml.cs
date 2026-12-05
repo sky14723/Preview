@@ -457,6 +457,7 @@ public sealed partial class MainWindow : Window
 
         // Opening something unrelated to the open archive lets go of it.
         if (!Archives.ArchiveStore.IsTempFile(path)) ArchiveViewer.Close();
+        if (!Archives.ArchiveStore.IsTempFile(path)) RecentFiles.Add(path);
 
         switch (FileKinds.Get(path))
         {

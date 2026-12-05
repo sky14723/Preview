@@ -102,6 +102,8 @@ public sealed partial class FileBrowserView : UserControl
 
         _current = folder;
         AddressBox.Text = folder;
+        ResetSearch();
+        UpdateFavoriteGlyph();
         UpdateNavButtons();
         _ = LoadItemsAsync(folder, select);
     }
@@ -132,6 +134,8 @@ public sealed partial class FileBrowserView : UserControl
 
         if (token != _loadToken) return;
 
+        _folderItems = entries;
+        if (SearchBox.Text.Trim().Length > 0 && !_searchingSubfolders) entries = FilterByName(entries, SearchBox.Text.Trim());
         _items = new ObservableCollection<FileEntry>(entries);
         // Only the list on screen gets the items, so hidden lists don't load thumbnails.
         foreach (var list in AllLists) list.ItemsSource = ReferenceEquals(list, ActiveList) ? _items : null;
@@ -285,6 +289,11 @@ public sealed partial class FileBrowserView : UserControl
             case VirtualKey.F5:
                 Refresh();
                 break;
+            case VirtualKey.F when IsDown(VirtualKey.Control):
+            case VirtualKey.F3:
+                SearchBox.Focus(FocusState.Keyboard);
+                SearchBox.SelectAll();
+                break;
             default:
                 base.OnKeyDown(e);
                 return;
@@ -382,6 +391,12 @@ public sealed partial class FileBrowserView : UserControl
 
     private void Refresh()
     {
+        if (_searchingSubfolders && SearchBox.Text.Trim().Length > 0)
+        {
+            _ = SearchSubfoldersAsync(SearchBox.Text.Trim());
+            return;
+        }
+
         if (_current is not null) _ = LoadItemsAsync(_current, (ActiveList.SelectedItem as FileEntry)?.FullPath);
     }
 
