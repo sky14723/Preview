@@ -49,6 +49,16 @@
                     <FontIcon Glyph="&#xE8EE;" />
                 </AppBarToggleButton.Icon>
             </AppBarToggleButton>
+            <AppBarButton x:Name="SpeedButton" Click="Speed_Click" Label="속도 보통 (1x)" ToolTipService.ToolTip="재생 속도 (느리게 &lt;, 빠르게 &gt;)">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xEC4A;" />
+                </AppBarButton.Icon>
+            </AppBarButton>
+            <AppBarButton x:Name="SubtitleButton" Click="Subtitle_Click" Label="자막" ToolTipService.ToolTip="자막 (C로 켜기·끄기). 같은 이름의 .srt·.smi·.vtt를 찾아 보여줘요">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE7F0;" />
+                </AppBarButton.Icon>
+            </AppBarButton>
         </CommandBar>
 
         <Grid Grid.Row="1" Background="Black">

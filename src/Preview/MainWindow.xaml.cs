@@ -116,6 +116,7 @@ public sealed partial class MainWindow : Window
         DocViewer.BackRequested += (_, _) => BackToBrowserFrom(DocViewer.FilePath);
         SlideViewer.BackRequested += (_, _) => BackToBrowserFrom(SlideViewer.FilePath);
         MediaViewer.BackRequested += (_, _) => BackToBrowserFrom(MediaViewer.FilePath);
+        MediaViewer.PickerWindow = AppWindow.Id;
         ArchiveViewer.BackRequested += (_, _) =>
         {
             string? archive = ArchiveViewer.FilePath;

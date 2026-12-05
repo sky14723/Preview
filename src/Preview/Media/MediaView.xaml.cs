@@ -57,6 +57,9 @@ public sealed partial class MediaView : UserControl
     {
         Close();
         _path = path;
+        _resumeAt = IsAudio(path) ? TimeSpan.Zero : PlaybackPositions.Get(path);
+        _subtitleFiles = IsAudio(path) ? [] : Subtitles.FindFor(path);
+        _subtitleChoice = _subtitleFiles.Count > 0 ? _subtitleFiles[0] : null;
         StatusFile.Text = path;
         Message.Text = string.Empty;
         _cts = new CancellationTokenSource();
@@ -87,9 +90,14 @@ public sealed partial class MediaView : UserControl
         player.MediaFailed += Player_MediaFailed;
         player.MediaOpened += Player_MediaOpened;
         player.PlaybackSession.PlaybackStateChanged += PlaybackSession_PlaybackStateChanged;
-        player.Source = MediaSource.CreateFromUri(new Uri(source));
+        var media = MediaSource.CreateFromUri(new Uri(source));
+        var item = new MediaPlaybackItem(media);
+        item.TimedMetadataTracksChanged += Item_TimedMetadataTracksChanged;
+        _source = media;
+        player.Source = item;
         _player = player;
         Player.SetMediaPlayer(player);
+        _ = AttachSubtitleAsync(media, _subtitleChoice);
     }
 
     public void Close()
@@ -97,6 +105,7 @@ public sealed partial class MediaView : UserControl
         _cts?.Cancel();
         _cts?.Dispose();
         _cts = null;
+        RememberPosition();
         ReleasePlayer();
         _path = null;
         _usedFfmpeg = false;
@@ -114,7 +123,9 @@ public sealed partial class MediaView : UserControl
             player.PlaybackSession.PlaybackStateChanged -= PlaybackSession_PlaybackStateChanged;
             player.Pause();
             Player.SetMediaPlayer(null);
-            (player.Source as IDisposable)?.Dispose();
+            if (player.Source is MediaPlaybackItem item) item.TimedMetadataTracksChanged -= Item_TimedMetadataTracksChanged;
+            _source?.Dispose();
+            _source = null;
             player.Dispose();
         }
 
@@ -133,6 +144,7 @@ public sealed partial class MediaView : UserControl
         {
             if (!ReferenceEquals(sender, _player)) return;
             StatusInfo.Text = _usedFfmpeg ? info + " · ffmpeg로 변환" : info;
+            OnOpenedExtras(sender);
             Message.Text = string.Empty;
             if (audioOnly) Message.Text = "♪ " + Path.GetFileName(_path);
         });
@@ -326,6 +338,18 @@ public sealed partial class MediaView : UserControl
                 break;
             case VirtualKey.F:
                 Player.IsFullWindow = !Player.IsFullWindow;
+                break;
+            case VirtualKey.Home when !ownControls:
+                if (_player?.PlaybackSession is { CanSeek: true } home) home.Position = TimeSpan.Zero;
+                break;
+            case (VirtualKey)190 when IsDown(VirtualKey.Shift): // >
+                StepRate(+1);
+                break;
+            case (VirtualKey)188 when IsDown(VirtualKey.Shift): // <
+                StepRate(-1);
+                break;
+            case VirtualKey.C when !IsDown(VirtualKey.Control):
+                ToggleSubtitles();
                 break;
             case VirtualKey.Escape when Player.IsFullWindow:
                 Player.IsFullWindow = false;
