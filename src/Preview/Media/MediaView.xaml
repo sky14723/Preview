@@ -74,13 +74,13 @@
                     <Button x:Name="InstallButton" Click="Install_Click" Style="{StaticResource AccentButtonStyle}" Visibility="Collapsed">
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <FontIcon FontSize="14" Glyph="&#xE896;" />
-                            <TextBlock Text="ffmpeg 설치 (winget)" />
+                            <TextBlock Text="다시 시도" />
                         </StackPanel>
                     </Button>
                     <HyperlinkButton
                         x:Name="DownloadLink"
-                        Content="ffmpeg 내려받는 곳 열기"
-                        NavigateUri="https://www.gyan.dev/ffmpeg/builds/"
+                        Content="ffmpeg 직접 받는 곳 열기"
+                        NavigateUri="https://github.com/BtbN/FFmpeg-Builds/releases"
                         Visibility="Collapsed" />
                     <Button x:Name="CancelButton" Click="Cancel_Click" Visibility="Collapsed">
                         <StackPanel Orientation="Horizontal" Spacing="6">

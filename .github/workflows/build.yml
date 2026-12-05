@@ -29,6 +29,28 @@ jobs:
           "Version $ver"
           "VERSION=$ver" >> $env:GITHUB_ENV
 
+      - name: Check pinned FFmpeg download (URL and SHA-256 in Ffmpeg.cs)
+        if: matrix.arch == 'x64'
+        shell: pwsh
+        run: |
+          $src = Get-Content src/Preview/Media/Ffmpeg.cs -Raw
+          $base = [regex]::Match($src, 'ReleaseBase = "([^"]+)"').Groups[1].Value
+          $pins = [regex]::Matches($src, '\("(ffmpeg-[^"]+\.zip)", "([0-9a-f]{64})"\)')
+          if (-not $base -or $pins.Count -ne 2) { throw 'Could not read the FFmpeg pins from Ffmpeg.cs' }
+          foreach ($m in $pins) {
+            $file = Join-Path $env:RUNNER_TEMP $m.Groups[1].Value
+            Invoke-WebRequest ($base + $m.Groups[1].Value) -OutFile $file
+            $hash = (Get-FileHash $file -Algorithm SHA256).Hash.ToLowerInvariant()
+            "{0}: {1} ({2:N1} MB)" -f $m.Groups[1].Value, $hash, ((Get-Item $file).Length / 1MB)
+            if ($hash -ne $m.Groups[2].Value) { throw "SHA-256 mismatch for $($m.Groups[1].Value)" }
+            Add-Type -AssemblyName System.IO.Compression.FileSystem
+            $zip = [IO.Compression.ZipFile]::OpenRead($file)
+            $exe = $zip.Entries | Where-Object { $_.FullName -like '*/bin/ffmpeg.exe' }
+            $zip.Dispose()
+            if (-not $exe) { throw "bin/ffmpeg.exe missing in $($m.Groups[1].Value)" }
+            Remove-Item $file
+          }
+
       - name: Fetch 7-Zip (7za.exe)
         shell: pwsh
         env:

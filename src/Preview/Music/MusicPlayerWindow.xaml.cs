@@ -375,15 +375,30 @@ public sealed partial class MusicPlayerWindow : Window
 
     private async Task PlayConvertedAsync(MusicTrack track, int version)
     {
-        string? ffmpeg = Ffmpeg.Find();
-        if (ffmpeg is null)
+        var cts = new CancellationTokenSource();
+        _convertCts = cts;
+        string ffmpeg;
+        try
         {
-            TrackFormat.Text = "이 형식은 ffmpeg가 설치되어 있어야 들을 수 있어요.";
+            if (Ffmpeg.Find() is null) TrackFormat.Text = "ffmpeg(LGPL)를 처음 한 번만 내려받는 중…";
+            var download = new Progress<double>(v =>
+            {
+                if (version == _openVersion) TrackFormat.Text = $"ffmpeg(LGPL)를 처음 한 번만 내려받는 중… {v * 100:0}%";
+            });
+            ffmpeg = await Task.Run(() => Ffmpeg.EnsureAsync(download, cts.Token), cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.Write($"ffmpeg download failed: {ex}");
+            if (version == _openVersion) TrackFormat.Text = "ffmpeg를 내려받지 못해서 이 형식은 들을 수 없어요.";
             return;
         }
 
-        var cts = new CancellationTokenSource();
-        _convertCts = cts;
+        if (version != _openVersion) return;
         TrackFormat.Text = "ffmpeg로 바꾸는 중…";
         var progress = new Progress<double>(v =>
         {

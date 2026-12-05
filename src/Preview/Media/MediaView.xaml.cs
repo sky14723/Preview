@@ -179,24 +179,51 @@ public sealed partial class MediaView : UserControl
         ReleasePlayer();
         if (_cts is not { } cts) return;
 
-        string? ffmpeg = Ffmpeg.Find();
-        if (ffmpeg is null)
-        {
-            bool winget = Ffmpeg.IsWingetAvailable();
-            Message.Text = winget
-                ? "Windows가 이 형식을 직접 못 틀어요.\nffmpeg를 설치하면 바꿔서 틀 수 있어요."
-                : "Windows가 이 형식을 직접 못 틀어요.\nffmpeg를 내려받아 PATH에 넣으면 바꿔서 틀 수 있어요.";
-            InstallButton.Visibility = winget ? Visibility.Visible : Visibility.Collapsed;
-            DownloadLink.Visibility = winget ? Visibility.Collapsed : Visibility.Visible;
-            return;
-        }
-
         InstallButton.Visibility = DownloadLink.Visibility = Visibility.Collapsed;
-        Message.Text = "ffmpeg로 바꾸는 중…";
         Progress.IsIndeterminate = true;
         Progress.Value = 0;
         Progress.Visibility = Visibility.Visible;
         CancelButton.Visibility = Visibility.Visible;
+
+        string? ffmpeg = Ffmpeg.Find();
+        if (ffmpeg is null)
+        {
+            Message.Text = "이 형식은 ffmpeg로 바꿔서 틀어요.\nffmpeg(LGPL)를 처음 한 번만 내려받는 중… (약 80MB)";
+            var download = new Progress<double>(v =>
+            {
+                if (!ReferenceEquals(cts, _cts)) return;
+                Progress.IsIndeterminate = false;
+                Progress.Value = v;
+                Message.Text = $"이 형식은 ffmpeg로 바꿔서 틀어요.\nffmpeg(LGPL)를 처음 한 번만 내려받는 중… {v * 100:0}%";
+            });
+            try
+            {
+                ffmpeg = await Task.Run(() => Ffmpeg.EnsureAsync(download, cts.Token), cts.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                if (!ReferenceEquals(cts, _cts)) return;
+                Progress.Visibility = CancelButton.Visibility = Visibility.Collapsed;
+                Message.Text = "ffmpeg 내려받기를 취소했어요.";
+                InstallButton.Visibility = Visibility.Visible;
+                return;
+            }
+            catch (Exception ex)
+            {
+                if (!ReferenceEquals(cts, _cts)) return;
+                Diagnostics.Write($"ffmpeg download failed: {ex}");
+                Progress.Visibility = CancelButton.Visibility = Visibility.Collapsed;
+                Message.Text = $"ffmpeg를 내려받지 못했어요.\n{ex.Message}";
+                InstallButton.Visibility = DownloadLink.Visibility = Visibility.Visible;
+                return;
+            }
+
+            if (!ReferenceEquals(cts, _cts)) return;
+        }
+
+        Message.Text = "ffmpeg로 바꾸는 중…";
+        Progress.IsIndeterminate = true;
+        Progress.Value = 0;
 
         var progress = new Progress<double>(v =>
         {
@@ -228,53 +255,9 @@ public sealed partial class MediaView : UserControl
         }
     }
 
-    private async void Install_Click(object sender, RoutedEventArgs e)
+    private void Install_Click(object sender, RoutedEventArgs e)
     {
-        if (_path is not { } path || _cts is not { } cts) return;
-        var dialog = new ContentDialog
-        {
-            XamlRoot = XamlRoot,
-            Title = "ffmpeg 설치",
-            Content = $"winget으로 FFmpeg({Ffmpeg.WingetId})를 이 사용자 계정에 설치할까요?\n약 100MB를 내려받고, 관리자 권한은 필요 없어요.",
-            PrimaryButtonText = "설치",
-            CloseButtonText = "취소",
-            DefaultButton = ContentDialogButton.Primary,
-        };
-        if (await dialog.ShowAsync() != ContentDialogResult.Primary || !ReferenceEquals(cts, _cts)) return;
-
-        InstallButton.Visibility = Visibility.Collapsed;
-        Message.Text = "ffmpeg 설치 중… (1~2분 걸릴 수 있어요)";
-        Progress.IsIndeterminate = true;
-        Progress.Visibility = Visibility.Visible;
-        CancelButton.Visibility = Visibility.Visible;
-        try
-        {
-            int code = await Ffmpeg.InstallWithWingetAsync(cts.Token);
-            if (!ReferenceEquals(cts, _cts)) return;
-            Progress.Visibility = CancelButton.Visibility = Visibility.Collapsed;
-            if (Ffmpeg.Find() is null)
-            {
-                Message.Text = $"ffmpeg 설치를 마치지 못했어요 (winget 코드 {code}).\n자세한 내용은 %LOCALAPPDATA%\\Preview\\diagnostics.log에 있어요.";
-                InstallButton.Visibility = Visibility.Visible;
-                return;
-            }
-
-            await PlayWithFfmpegAsync(path);
-        }
-        catch (OperationCanceledException)
-        {
-            if (!ReferenceEquals(cts, _cts)) return;
-            Progress.Visibility = CancelButton.Visibility = Visibility.Collapsed;
-            Message.Text = "설치를 취소했어요.";
-            InstallButton.Visibility = Visibility.Visible;
-        }
-        catch (Exception ex)
-        {
-            if (!ReferenceEquals(cts, _cts)) return;
-            Progress.Visibility = CancelButton.Visibility = Visibility.Collapsed;
-            Message.Text = $"ffmpeg를 설치할 수 없어요.\n{ex.Message}";
-            DownloadLink.Visibility = Visibility.Visible;
-        }
+        if (_path is { } path) _ = PlayWithFfmpegAsync(path);
     }
 
     private void Cancel_Click(object sender, RoutedEventArgs e)
@@ -286,6 +269,7 @@ public sealed partial class MediaView : UserControl
         old?.Dispose();
         Progress.Visibility = CancelButton.Visibility = Visibility.Collapsed;
         Message.Text = "취소했어요.";
+        if (_player is null && _usedFfmpeg) InstallButton.Visibility = Visibility.Visible;
     }
 
     // ---- Controls -----------------------------------------------------------------
