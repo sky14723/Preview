@@ -55,6 +55,8 @@ public sealed partial class MainWindow : Window
         PdfViewer.BackRequested += (_, _) => BackToBrowserFrom(PdfViewer.FilePath);
         TextViewer.BackRequested += (_, _) => BackToBrowserFrom(TextViewer.FilePath);
         DocViewer.BackRequested += (_, _) => BackToBrowserFrom(DocViewer.FilePath);
+        Editor.OwnerWindow = AppWindow.Id;
+        Editor.CloseRequested += (_, saved) => _ = LeaveEditorAsync(saved);
         DocViewer.AttachWindow(Microsoft.UI.Win32Interop.GetWindowFromWindowId(AppWindow.Id));
         Closed += (_, _) =>
         {
@@ -84,7 +86,7 @@ public sealed partial class MainWindow : Window
     /// <summary>Shows one of the four screens and releases whatever the others were holding.</summary>
     private void ShowPanel(UIElement panel)
     {
-        foreach (UIElement p in (UIElement[])[Browser, ViewerPanel, PdfViewer, TextViewer, DocViewer])
+        foreach (UIElement p in (UIElement[])[Browser, ViewerPanel, PdfViewer, TextViewer, DocViewer, Editor])
         {
             p.Visibility = ReferenceEquals(p, panel) ? Visibility.Visible : Visibility.Collapsed;
         }
@@ -92,6 +94,7 @@ public sealed partial class MainWindow : Window
         if (!ReferenceEquals(panel, PdfViewer)) PdfViewer.Close();
         if (!ReferenceEquals(panel, TextViewer)) TextViewer.Close();
         if (!ReferenceEquals(panel, DocViewer)) DocViewer.Close();
+        if (!ReferenceEquals(panel, Editor)) Editor.Reset();
         if (!ReferenceEquals(panel, ViewerPanel))
         {
             _loadToken++;
@@ -460,6 +463,9 @@ public sealed partial class MainWindow : Window
             case VirtualKey.O when ctrl:
                 _ = PickFileAsync();
                 break;
+            case VirtualKey.E when !ctrl:
+                _ = EditCurrentAsync();
+                break;
             case VirtualKey.F11:
                 ToggleFullScreen();
                 break;
@@ -504,6 +510,30 @@ public sealed partial class MainWindow : Window
     }
 
     // ---- Toolbar ----------------------------------------------------------
+
+    private async Task EditCurrentAsync()
+    {
+        if (_nav.Current is not { } path || FileKinds.Get(path) != FileKind.Image) return;
+        if (IsFullScreen) ToggleFullScreen();
+        ShowPanel(Editor);
+        Title = $"{Path.GetFileName(path)} (편집) - {AppName}";
+        await Editor.OpenAsync(path);
+    }
+
+    private async Task LeaveEditorAsync(string? savedPath)
+    {
+        if (savedPath is not null && !string.Equals(savedPath, _nav.Current, StringComparison.OrdinalIgnoreCase))
+        {
+            // Saved under a new name: show that file (and its folder) in the viewer.
+            await OpenPathAsync(savedPath);
+            return;
+        }
+
+        ShowViewer();
+        await ShowCurrentAsync();
+    }
+
+    private void Edit_Click(object sender, RoutedEventArgs e) => _ = EditCurrentAsync();
 
     private void BackToBrowser() => BackToBrowserFrom(_nav.Current);
 

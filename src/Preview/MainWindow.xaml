@@ -5,6 +5,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:browser="using:Preview.Browser"
     xmlns:docs="using:Preview.Documents"
+    xmlns:editor="using:Preview.Editor"
     xmlns:models="using:Preview.Models"
     xmlns:pdf="using:Preview.Pdf"
     xmlns:text="using:Preview.Text"
@@ -25,6 +26,8 @@
         <text:TextView x:Name="TextViewer" Visibility="Collapsed" />
 
         <docs:DocumentView x:Name="DocViewer" Visibility="Collapsed" />
+
+        <editor:ImageEditorView x:Name="Editor" Visibility="Collapsed" />
 
         <Grid x:Name="ViewerPanel" Visibility="Collapsed">
         <Grid.RowDefinitions>
@@ -103,6 +106,11 @@
             <AppBarButton Click="RotateRight_Click" Label="오른쪽으로 회전" ToolTipService.ToolTip="오른쪽으로 회전 (R)">
                 <AppBarButton.Icon>
                     <FontIcon Glyph="&#xE7AD;" />
+                </AppBarButton.Icon>
+            </AppBarButton>
+            <AppBarButton Click="Edit_Click" Label="편집" ToolTipService.ToolTip="편집 (E)">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE70F;" />
                 </AppBarButton.Icon>
             </AppBarButton>
             <AppBarSeparator />

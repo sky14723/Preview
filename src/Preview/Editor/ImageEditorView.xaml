@@ -1,0 +1,246 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Preview.Editor.ImageEditorView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:canvas="using:Microsoft.Graphics.Canvas.UI.Xaml">
+    <UserControl.Resources>
+        <Style x:Key="ToolButtonStyle" TargetType="AppBarToggleButton" BasedOn="{StaticResource DefaultAppBarToggleButtonStyle}">
+            <Setter Property="Width" Value="48" />
+        </Style>
+    </UserControl.Resources>
+
+    <Grid PreviewKeyDown="Root_PreviewKeyDown">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Main toolbar -->
+        <CommandBar
+            Grid.Row="0"
+            HorizontalAlignment="Left"
+            Background="Transparent"
+            DefaultLabelPosition="Collapsed"
+            IsDynamicOverflowEnabled="False"
+            OverflowButtonVisibility="Collapsed">
+            <AppBarButton Click="Close_Click" Label="편집 끝내기" ToolTipService.ToolTip="편집 끝내기 (Esc)">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE72B;" />
+                </AppBarButton.Icon>
+            </AppBarButton>
+            <AppBarButton Click="Save_Click" Label="저장" ToolTipService.ToolTip="저장 (Ctrl+S)">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE74E;" />
+                </AppBarButton.Icon>
+            </AppBarButton>
+            <AppBarButton Click="SaveAs_Click" Label="다른 이름으로 저장" ToolTipService.ToolTip="다른 이름으로 저장 (Ctrl+Shift+S)">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE792;" />
+                </AppBarButton.Icon>
+            </AppBarButton>
+            <AppBarSeparator />
+            <AppBarButton x:Name="UndoButton" Click="Undo_Click" Label="실행 취소" ToolTipService.ToolTip="실행 취소 (Ctrl+Z)">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE7A7;" />
+                </AppBarButton.Icon>
+            </AppBarButton>
+            <AppBarButton x:Name="RedoButton" Click="Redo_Click" Label="다시 실행" ToolTipService.ToolTip="다시 실행 (Ctrl+Y)">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE7A6;" />
+                </AppBarButton.Icon>
+            </AppBarButton>
+            <AppBarSeparator />
+            <AppBarToggleButton x:Name="SelectTool" Click="Tool_Click" Label="선택·이동" Style="{StaticResource ToolButtonStyle}" Tag="Select" ToolTipService.ToolTip="선택·이동 (V)">
+                <AppBarToggleButton.Icon>
+                    <FontIcon Glyph="&#xE8B0;" />
+                </AppBarToggleButton.Icon>
+            </AppBarToggleButton>
+            <AppBarToggleButton x:Name="PencilTool" Click="Tool_Click" Label="연필" Style="{StaticResource ToolButtonStyle}" Tag="Pencil" ToolTipService.ToolTip="연필 (P)">
+                <AppBarToggleButton.Icon>
+                    <FontIcon Glyph="&#xED63;" />
+                </AppBarToggleButton.Icon>
+            </AppBarToggleButton>
+            <AppBarToggleButton x:Name="RectTool" Click="Tool_Click" Label="사각형" Style="{StaticResource ToolButtonStyle}" Tag="Rectangle" ToolTipService.ToolTip="사각형 (R)">
+                <AppBarToggleButton.Icon>
+                    <FontIcon Glyph="&#xE739;" />
+                </AppBarToggleButton.Icon>
+            </AppBarToggleButton>
+            <AppBarToggleButton x:Name="EllipseTool" Click="Tool_Click" Label="원" Style="{StaticResource ToolButtonStyle}" Tag="Ellipse" ToolTipService.ToolTip="원 (O)">
+                <AppBarToggleButton.Icon>
+                    <FontIcon Glyph="&#xEA3A;" />
+                </AppBarToggleButton.Icon>
+            </AppBarToggleButton>
+            <AppBarToggleButton x:Name="LineTool" Click="Tool_Click" Label="선" Style="{StaticResource ToolButtonStyle}" Tag="Line" ToolTipService.ToolTip="선 (L)">
+                <AppBarToggleButton.Icon>
+                    <FontIcon Glyph="&#xE738;" />
+                </AppBarToggleButton.Icon>
+            </AppBarToggleButton>
+            <AppBarToggleButton x:Name="ArrowTool" Click="Tool_Click" Label="화살표" Style="{StaticResource ToolButtonStyle}" Tag="Arrow" ToolTipService.ToolTip="화살표 (A)">
+                <AppBarToggleButton.Icon>
+                    <FontIcon Glyph="&#xE76C;" />
+                </AppBarToggleButton.Icon>
+            </AppBarToggleButton>
+            <AppBarToggleButton x:Name="TextTool" Click="Tool_Click" Label="텍스트" Style="{StaticResource ToolButtonStyle}" Tag="Text" ToolTipService.ToolTip="텍스트 (T)">
+                <AppBarToggleButton.Icon>
+                    <FontIcon Glyph="&#xE8D2;" />
+                </AppBarToggleButton.Icon>
+            </AppBarToggleButton>
+            <AppBarToggleButton x:Name="CropTool" Click="Tool_Click" Label="자르기" Style="{StaticResource ToolButtonStyle}" Tag="Crop" ToolTipService.ToolTip="자르기 (C)">
+                <AppBarToggleButton.Icon>
+                    <FontIcon Glyph="&#xE7A8;" />
+                </AppBarToggleButton.Icon>
+            </AppBarToggleButton>
+            <AppBarSeparator />
+            <AppBarButton Click="AddPhoto_Click" Label="사진 추가" ToolTipService.ToolTip="사진 추가">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xEB9F;" />
+                </AppBarButton.Icon>
+            </AppBarButton>
+            <AppBarButton Label="회전·반전" ToolTipService.ToolTip="회전·반전">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE7AD;" />
+                </AppBarButton.Icon>
+                <AppBarButton.Flyout>
+                    <MenuFlyout>
+                        <MenuFlyoutItem Click="RotateLeft_Click" Text="왼쪽으로 90° 회전" />
+                        <MenuFlyoutItem Click="RotateRight_Click" Text="오른쪽으로 90° 회전" />
+                        <MenuFlyoutItem Click="FlipH_Click" Text="좌우 반전" />
+                        <MenuFlyoutItem Click="FlipV_Click" Text="상하 반전" />
+                    </MenuFlyout>
+                </AppBarButton.Flyout>
+            </AppBarButton>
+            <AppBarButton Click="Resize_Click" Label="크기 조절" ToolTipService.ToolTip="크기 조절">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE740;" />
+                </AppBarButton.Icon>
+            </AppBarButton>
+            <AppBarButton Label="밝기·명암" ToolTipService.ToolTip="밝기·명암">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE706;" />
+                </AppBarButton.Icon>
+                <AppBarButton.Flyout>
+                    <Flyout Closed="AdjustFlyout_Closed" Opening="AdjustFlyout_Opening">
+                        <StackPanel Width="260" Spacing="8">
+                            <TextBlock Text="밝기" />
+                            <Slider x:Name="BrightnessSlider" Maximum="100" Minimum="-100" ValueChanged="Adjust_ValueChanged" />
+                            <TextBlock Text="명암" />
+                            <Slider x:Name="ContrastSlider" Maximum="100" Minimum="-100" ValueChanged="Adjust_ValueChanged" />
+                            <Button HorizontalAlignment="Right" Click="AdjustReset_Click" Content="초기화" />
+                        </StackPanel>
+                    </Flyout>
+                </AppBarButton.Flyout>
+            </AppBarButton>
+        </CommandBar>
+
+        <!-- Tool options -->
+        <StackPanel
+            Grid.Row="1"
+            Padding="12,0,12,6"
+            Orientation="Horizontal"
+            Spacing="16">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock VerticalAlignment="Center" Text="색" />
+                <DropDownButton Padding="6,4">
+                    <Border
+                        x:Name="ColorSwatch"
+                        Width="28"
+                        Height="18"
+                        BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+                        BorderThickness="1"
+                        CornerRadius="3" />
+                    <DropDownButton.Flyout>
+                        <Flyout>
+                            <ColorPicker
+                                x:Name="ColorPickerControl"
+                                ColorChanged="ColorPicker_ColorChanged"
+                                IsAlphaEnabled="False"
+                                IsColorChannelTextInputVisible="False"
+                                IsHexInputVisible="True"
+                                IsMoreButtonVisible="False" />
+                        </Flyout>
+                    </DropDownButton.Flyout>
+                </DropDownButton>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock VerticalAlignment="Center" Text="두께" />
+                <Slider
+                    x:Name="WidthSlider"
+                    Width="140"
+                    VerticalAlignment="Center"
+                    Maximum="60"
+                    Minimum="1"
+                    StepFrequency="1"
+                    Value="6"
+                    ValueChanged="WidthSlider_ValueChanged" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock VerticalAlignment="Center" Text="글자 크기" />
+                <Slider
+                    x:Name="FontSizeSlider"
+                    Width="140"
+                    VerticalAlignment="Center"
+                    Maximum="300"
+                    Minimum="8"
+                    StepFrequency="1"
+                    Value="48"
+                    ValueChanged="FontSizeSlider_ValueChanged" />
+            </StackPanel>
+            <ToggleButton x:Name="FillToggle" VerticalAlignment="Center" Click="FillToggle_Click" Content="도형 채우기" />
+            <StackPanel x:Name="CropActions" Orientation="Horizontal" Spacing="8" Visibility="Collapsed">
+                <Button Click="ApplyCrop_Click" Content="자르기 적용 (Enter)" Style="{StaticResource AccentButtonStyle}" />
+                <Button Click="CancelCrop_Click" Content="취소 (Esc)" />
+            </StackPanel>
+        </StackPanel>
+
+        <!-- Canvas -->
+        <Grid x:Name="CanvasHost" Grid.Row="2" Background="{ThemeResource SolidBackgroundFillColorTertiaryBrush}">
+            <canvas:CanvasControl
+                x:Name="Surface"
+                Draw="Surface_Draw"
+                DoubleTapped="Surface_DoubleTapped"
+                PointerCaptureLost="Surface_PointerCaptureLost"
+                PointerMoved="Surface_PointerMoved"
+                PointerPressed="Surface_PointerPressed"
+                PointerReleased="Surface_PointerReleased"
+                PointerWheelChanged="Surface_PointerWheelChanged"
+                SizeChanged="Surface_SizeChanged"
+                UseSharedDevice="True" />
+            <Canvas x:Name="OverlayLayer">
+                <TextBox
+                    x:Name="TextInput"
+                    MinWidth="120"
+                    AcceptsReturn="True"
+                    KeyDown="TextInput_KeyDown"
+                    LostFocus="TextInput_LostFocus"
+                    PlaceholderText="글자 입력 (Ctrl+Enter로 완료)"
+                    Visibility="Collapsed" />
+            </Canvas>
+            <TextBlock
+                x:Name="Message"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                IsHitTestVisible="False" />
+        </Grid>
+
+        <Grid Grid.Row="3" Padding="12,4" ColumnSpacing="20">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Grid.Resources>
+                <Style TargetType="TextBlock">
+                    <Setter Property="FontSize" Value="12" />
+                    <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+                </Style>
+            </Grid.Resources>
+            <TextBlock x:Name="StatusFile" Grid.Column="0" TextTrimming="CharacterEllipsis" />
+            <TextBlock x:Name="StatusSize" Grid.Column="1" />
+            <TextBlock x:Name="StatusHint" Grid.Column="2" />
+        </Grid>
+    </Grid>
+</UserControl>
