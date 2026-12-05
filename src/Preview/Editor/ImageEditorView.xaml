@@ -127,6 +127,25 @@
                     </Flyout>
                 </AppBarButton.Flyout>
             </AppBarButton>
+            <AppBarButton Label="HDR 효과" ToolTipService.ToolTip="HDR 효과: 어두운 곳은 밝히고 밝은 곳은 눌러서 디테일을 살려요">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE793;" />
+                </AppBarButton.Icon>
+                <AppBarButton.Flyout>
+                    <Flyout Closed="AdjustFlyout_Closed" Opening="HdrFlyout_Opening">
+                        <StackPanel Width="260" Spacing="8">
+                            <TextBlock Text="HDR 효과 세기" />
+                            <Slider x:Name="HdrSlider" Maximum="100" Minimum="0" StepFrequency="1" ValueChanged="Hdr_ValueChanged" />
+                            <TextBlock Opacity="0.7" FontSize="12" TextWrapping="Wrap" Text="어두운 부분을 밝히고 밝은 부분을 눌러서, 하늘과 그늘이 함께 잘 보이게 해요." />
+                            <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Spacing="8">
+                                <Button Click="HdrPreset_Click" Content="자연스럽게" Tag="40" />
+                                <Button Click="HdrPreset_Click" Content="강하게" Tag="80" />
+                                <Button Click="HdrPreset_Click" Content="끄기" Tag="0" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Flyout>
+                </AppBarButton.Flyout>
+            </AppBarButton>
         </CommandBar>
 
         <!-- Tool options -->

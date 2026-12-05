@@ -1079,6 +1079,26 @@ public sealed partial class ImageEditorView : UserControl
 
     private void AdjustFlyout_Closed(object sender, object e) => _coalesceKey = null;
 
+    private void HdrFlyout_Opening(object sender, object e)
+    {
+        _syncingControls = true;
+        HdrSlider.Value = _state?.Hdr ?? 0;
+        _syncingControls = false;
+        _coalesceKey = null;
+    }
+
+    private void Hdr_ValueChanged(object sender, RangeBaseValueChangedEventArgs e)
+    {
+        if (!_initialized) return;
+        if (_syncingControls || _state is not { } s || HdrSlider is null) return;
+        Commit(s with { Hdr = (float)HdrSlider.Value }, "hdr");
+    }
+
+    private void HdrPreset_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: string tag } && double.TryParse(tag, out double value)) HdrSlider.Value = value;
+    }
+
     private void AdjustReset_Click(object sender, RoutedEventArgs e)
     {
         BrightnessSlider.Value = 0;

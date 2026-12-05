@@ -263,6 +263,12 @@
                     <TextBlock Text="압축하기" />
                 </StackPanel>
             </Button>
+            <Button x:Name="ConvertButton" Click="Convert_Click" Style="{StaticResource ToolButtonStyle}" ToolTipService.ToolTip="고른 사진의 형식(PNG → JPG 등)이나 크기 바꾸기">
+                <StackPanel Spacing="4">
+                    <FontIcon FontSize="20" Glyph="&#xE8AB;" />
+                    <TextBlock Text="이미지 변환" />
+                </StackPanel>
+            </Button>
             <Border Width="1" Margin="6,10" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
             <Button Style="{StaticResource ToolButtonStyle}" ToolTipService.ToolTip="새 폴더, 모두 선택, 보기 설정, 파일 연결, 업데이트">
                 <StackPanel Spacing="4">

@@ -222,6 +222,7 @@ public sealed partial class FileBrowserView
         bool rotatable = selected.Any(x => !x.IsFolder && (s_orientationFormats.Contains(Path.GetExtension(x.FullPath)) || s_pixelFormats.Contains(Path.GetExtension(x.FullPath))));
         RotateLeftButton.IsEnabled = rotatable;
         RotateRightButton.IsEnabled = rotatable;
+        ConvertButton.IsEnabled = selected.Any(x => !x.IsFolder && Imaging.ImageConvertTasks.CanConvert(x.FullPath));
         PasteButton.IsEnabled = ClipboardHasFiles();
     }
 

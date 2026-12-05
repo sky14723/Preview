@@ -197,7 +197,7 @@ public static partial class ArchiveTasks
     }
 
     /// <summary>Shows a progress dialog with a cancel button while <paramref name="work"/> runs. False if cancelled or failed.</summary>
-    private static async Task<bool> RunWithProgressAsync(XamlRoot root, string title, string subject, Func<IProgress<double>, CancellationToken, Task> work, bool throwPassword = false)
+    internal static async Task<bool> RunWithProgressAsync(XamlRoot root, string title, string subject, Func<IProgress<double>, CancellationToken, Task> work, bool throwPassword = false)
     {
         using var cts = new CancellationTokenSource();
         var bar = new ProgressBar { Minimum = 0, Maximum = 1, IsIndeterminate = true, MinWidth = 320 };
@@ -246,7 +246,7 @@ public static partial class ArchiveTasks
         return true;
     }
 
-    private static async Task ShowErrorAsync(XamlRoot root, string title, string message)
+    internal static async Task ShowErrorAsync(XamlRoot root, string title, string message)
     {
         var dialog = new ContentDialog
         {
