@@ -406,14 +406,14 @@
                     Expanding="FolderTree_Expanding"
                     ItemInvoked="FolderTree_ItemInvoked"
                     SelectionMode="Single">
+                    <!-- Node mode (RootNodes / TreeViewNode.Children): the ItemsSource mode crashes inside
+                         WinUI when children arrive while nodes expand and collapse quickly. -->
                     <TreeView.ItemTemplate>
-                        <DataTemplate x:DataType="models:FolderNode">
-                            <TreeViewItem HasUnrealizedChildren="{x:Bind HasUnrealizedChildren, Mode=OneWay}" ItemsSource="{x:Bind Children}">
-                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <FontIcon FontSize="14" Glyph="{x:Bind Glyph}" />
-                                    <TextBlock Text="{x:Bind Name}" TextTrimming="CharacterEllipsis" />
-                                </StackPanel>
-                            </TreeViewItem>
+                        <DataTemplate x:DataType="TreeViewNode">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon FontSize="14" Glyph="{x:Bind ((models:FolderNode)Content).Glyph}" />
+                                <TextBlock Text="{x:Bind ((models:FolderNode)Content).Name}" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
                         </DataTemplate>
                     </TreeView.ItemTemplate>
                 </TreeView>

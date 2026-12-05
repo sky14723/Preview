@@ -33,7 +33,7 @@ public sealed partial class MusicPlayerWindow : Window
 
     private readonly ObservableCollection<MusicTrack> _tracks = [];
     private readonly MediaPlayer _player = new();
-    private readonly DispatcherQueueTimer _timer;
+    private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _timer;
     private readonly List<int> _history = [];
     private readonly Random _random = new();
     private MusicTrack? _currentTrack;

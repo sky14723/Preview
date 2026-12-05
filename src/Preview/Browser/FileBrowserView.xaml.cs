@@ -37,7 +37,6 @@ public sealed partial class FileBrowserView : UserControl
         }
 
         BuildRoots();
-        FolderTree.ItemsSource = _roots;
         UpdateNavButtons();
         try
         {
@@ -182,7 +181,10 @@ public sealed partial class FileBrowserView : UserControl
     {
         void Add(string name, string? path, string glyph)
         {
-            if (!string.IsNullOrEmpty(path) && Directory.Exists(path)) _roots.Add(new FolderNode(name, path, glyph));
+            if (string.IsNullOrEmpty(path) || !Directory.Exists(path)) return;
+            var folder = new FolderNode(name, path, glyph);
+            _roots.Add(folder);
+            FolderTree.RootNodes.Add(new TreeViewNode { Content = folder, HasUnrealizedChildren = true });
         }
 
         string profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
@@ -325,12 +327,34 @@ public sealed partial class FileBrowserView : UserControl
 
     private async void FolderTree_Expanding(TreeView sender, TreeViewExpandingEventArgs args)
     {
-        if (args.Item is FolderNode node) await node.LoadChildrenAsync();
+        try
+        {
+            var treeNode = args.Node;
+            if (treeNode?.Content is not FolderNode folder || !treeNode.HasUnrealizedChildren || folder.IsLoading) return;
+            folder.IsLoading = true;
+            var subfolders = await folder.ListSubfoldersAsync();
+            treeNode.HasUnrealizedChildren = false;
+            // Add the children in one go, after the expand has finished laying out.
+            foreach (var sub in subfolders)
+            {
+                treeNode.Children.Add(new TreeViewNode { Content = sub, HasUnrealizedChildren = true });
+            }
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.Write($"tree expand: {ex.Message}");
+        }
     }
 
     private void FolderTree_ItemInvoked(TreeView sender, TreeViewItemInvokedEventArgs args)
     {
-        if (args.InvokedItem is FolderNode node) Navigate(node.FullPath);
+        var folder = args.InvokedItem switch
+        {
+            TreeViewNode n => n.Content as FolderNode,
+            FolderNode f => f,
+            _ => null,
+        };
+        if (folder is not null) Navigate(folder.FullPath);
     }
 
     // ---- Navigation bar ---------------------------------------------------
