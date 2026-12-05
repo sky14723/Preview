@@ -28,11 +28,26 @@ public sealed class LoadedImage : IDisposable
     /// <summary>EXIF and other photo details; empty when the file has none.</summary>
     public ImageMetadata Metadata { get; init; } = new();
 
-    public void Dispose() => Bitmap.Dispose();
+    /// <summary>Animation frames (GIF, animated WebP), already composed to full size; null for a still image.</summary>
+    public IReadOnlyList<AnimationFrame>? Frames { get; init; }
+
+    public void Dispose()
+    {
+        Bitmap.Dispose();
+        if (Frames is not null)
+        {
+            foreach (var f in Frames)
+            {
+                if (!ReferenceEquals(f.Bitmap, Bitmap)) f.Bitmap.Dispose();
+            }
+        }
+    }
 }
 
+public sealed record AnimationFrame(CanvasBitmap Bitmap, TimeSpan Delay);
+
 /// <summary>Decodes files through WIC (the codecs built into Windows) into GPU bitmaps.</summary>
-public static class ImageLoader
+public static partial class ImageLoader
 {
     public static async Task<IRandomAccessStream> ToStreamAsync(byte[] data)
     {
@@ -143,11 +158,25 @@ public static class ImageLoader
                 ExifOrientationMode.RespectExifOrientation, ColorManagementMode.DoNotColorManage);
         }
 
+        IReadOnlyList<AnimationFrame>? frames = null;
+        if (decoder.FrameCount > 1 && !downscaled && (decoder.DecoderInformation?.CodecId == BitmapDecoder.GifDecoderId || decoder.DecoderInformation?.CodecId == BitmapDecoder.WebpDecoderId))
+        {
+            try
+            {
+                frames = await LoadFramesAsync(decoder, device);
+            }
+            catch (Exception ex)
+            {
+                Diagnostics.Write($"animation frames {path}: {ex.Message}");
+            }
+        }
+
         using (pixels)
         {
             return new LoadedImage
             {
-                Bitmap = CanvasBitmap.CreateFromSoftwareBitmap(device, pixels),
+                Bitmap = frames is { Count: > 1 } ? frames[0].Bitmap : CanvasBitmap.CreateFromSoftwareBitmap(device, pixels),
+                Frames = frames is { Count: > 1 } ? frames : null,
                 PixelWidth = width,
                 PixelHeight = height,
                 FileSize = fileSize,
@@ -156,6 +185,115 @@ public static class ImageLoader
                 FromEmbeddedPreview = embedded,
                 Metadata = metadata,
             };
+        }
+    }
+}
+
+public static partial class ImageLoader
+{
+    /// <summary>Animations bigger than this (all frames together) only show their first frame.</summary>
+    private const long MaxAnimationBytes = 400L * 1024 * 1024;
+
+    private static async Task<T?> PropertyAsync<T>(BitmapPropertiesView props, string name)
+    {
+        try
+        {
+            var found = await props.GetPropertiesAsync([name]);
+            if (found.TryGetValue(name, out var value) && value.Value is not null)
+            {
+                return (T)Convert.ChangeType(value.Value, typeof(T), System.Globalization.CultureInfo.InvariantCulture);
+            }
+        }
+        catch (Exception)
+        {
+        }
+
+        return default;
+    }
+
+    /// <summary>
+    /// Composes every frame onto the logical screen the way browsers do: each frame is drawn at its
+    /// offset, then cleared (disposal 2) or restored (disposal 3) before the next one.
+    /// </summary>
+    private static async Task<IReadOnlyList<AnimationFrame>?> LoadFramesAsync(BitmapDecoder decoder, CanvasDevice device)
+    {
+        uint width = await PropertyAsync<uint>(decoder.BitmapContainerProperties, "/logscrdesc/Width");
+        uint height = await PropertyAsync<uint>(decoder.BitmapContainerProperties, "/logscrdesc/Height");
+        if (width == 0 || height == 0)
+        {
+            width = decoder.PixelWidth;
+            height = decoder.PixelHeight;
+        }
+
+        long frameBytes = (long)width * height * 4;
+        if (frameBytes <= 0) return null;
+        int count = (int)Math.Min(decoder.FrameCount, Math.Max(1, MaxAnimationBytes / frameBytes));
+        if (count < 2) return null;
+
+        var frames = new List<AnimationFrame>(count);
+        using var canvas = new CanvasRenderTarget(device, width, height, 96);
+        using (var clear = canvas.CreateDrawingSession()) clear.Clear(Windows.UI.Color.FromArgb(0, 0, 0, 0));
+        try
+        {
+            for (uint i = 0; i < count; i++)
+            {
+                var frame = await decoder.GetFrameAsync(i);
+                var props = frame.BitmapProperties;
+                float left = await PropertyAsync<ushort>(props, "/imgdesc/Left");
+                float top = await PropertyAsync<ushort>(props, "/imgdesc/Top");
+                int delay = await PropertyAsync<ushort>(props, "/grctlext/Delay");
+                int disposal = await PropertyAsync<byte>(props, "/grctlext/Disposal");
+
+                using var pixels = await frame.GetSoftwareBitmapAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied);
+                using var part = CanvasBitmap.CreateFromSoftwareBitmap(device, pixels);
+
+                CanvasBitmap? saved = disposal == 3 ? CanvasBitmap.CreateFromBytes(device, canvas.GetPixelBytes(), (int)width, (int)height, Windows.Graphics.DirectX.DirectXPixelFormat.B8G8R8A8UIntNormalized) : null;
+                using (var ds = canvas.CreateDrawingSession()) ds.DrawImage(part, left, top);
+
+                var snapshot = CanvasBitmap.CreateFromBytes(device, canvas.GetPixelBytes(), (int)width, (int)height, Windows.Graphics.DirectX.DirectXPixelFormat.B8G8R8A8UIntNormalized);
+
+                // Browsers treat 0 and 1 (hundredths of a second) as 100 ms.
+                frames.Add(new AnimationFrame(snapshot, TimeSpan.FromMilliseconds(delay <= 1 ? 100 : delay * 10)));
+
+                using (var ds = canvas.CreateDrawingSession())
+                {
+                    ds.Blend = CanvasBlend.Copy;
+                    if (disposal == 2) ds.FillRectangle(left, top, part.SizeInPixels.Width, part.SizeInPixels.Height, Windows.UI.Color.FromArgb(0, 0, 0, 0));
+                    else if (saved is not null) ds.DrawImage(saved);
+                }
+
+                saved?.Dispose();
+            }
+        }
+        catch
+        {
+            foreach (var f in frames) f.Bitmap.Dispose();
+            throw;
+        }
+
+        return frames;
+    }
+
+    /// <summary>A quick, smaller decode shown while the full picture is still loading.</summary>
+    public static async Task<CanvasBitmap> LoadScaledAsync(string path, CanvasDevice device, uint maxEdge)
+    {
+        IRandomAccessStream stream = Archives.ArchivePath.TryParse(path, out var archive, out var key)
+            ? await ToStreamAsync(Archives.ArchiveStore.Read(archive, key))
+            : await FileRandomAccessStream.OpenAsync(path, FileAccessMode.Read);
+        using (stream)
+        {
+            var decoder = await BitmapDecoder.CreateAsync(stream);
+            double scale = Math.Min(1.0, (double)maxEdge / Math.Max(1, Math.Max(decoder.OrientedPixelWidth, decoder.OrientedPixelHeight)));
+            var transform = new BitmapTransform
+            {
+                ScaledWidth = (uint)Math.Max(1, decoder.PixelWidth * scale),
+                ScaledHeight = (uint)Math.Max(1, decoder.PixelHeight * scale),
+                InterpolationMode = BitmapInterpolationMode.Fant,
+            };
+            using var pixels = await decoder.GetSoftwareBitmapAsync(
+                BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied, transform,
+                ExifOrientationMode.RespectExifOrientation, ColorManagementMode.DoNotColorManage);
+            return CanvasBitmap.CreateFromSoftwareBitmap(device, pixels);
         }
     }
 }

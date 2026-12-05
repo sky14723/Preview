@@ -323,8 +323,18 @@ public sealed partial class TextView : UserControl
     public void HandleKey(KeyRoutedEventArgs e)
     {
         bool ctrl = InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control).HasFlag(CoreVirtualKeyStates.Down);
+        bool shift = InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Shift).HasFlag(CoreVirtualKeyStates.Down);
         switch (e.Key)
         {
+            case VirtualKey.F when ctrl:
+                _ = OpenFindAsync();
+                break;
+            case VirtualKey.F3:
+                Find(forward: !shift);
+                break;
+            case VirtualKey.Escape when FindBar.Visibility == Visibility.Visible:
+                CloseFind();
+                break;
             case VirtualKey.Escape when _editing:
                 _ = StopEditingAsync();
                 break;
@@ -350,6 +360,108 @@ public sealed partial class TextView : UserControl
 
         e.Handled = true;
     }
+
+    // ---- Find ------------------------------------------------------------------
+
+    private int _findFrom;
+
+    private async Task OpenFindAsync()
+    {
+        // The formatted view can't be searched: switch to the plain text first.
+        if (ShowsFormatted)
+        {
+            SourceToggle.IsChecked = true;
+            if (_content is not null) SetEditorText(_content.Text);
+            await ShowCurrentViewAsync();
+        }
+
+        FindBar.Visibility = Visibility.Visible;
+        if (Editor.SelectionLength > 0 && Editor.SelectionLength < 200 && !Editor.SelectedText.Contains('\r')) FindBox.Text = Editor.SelectedText;
+        FindBox.Focus(FocusState.Programmatic);
+        FindBox.SelectAll();
+        UpdateFindCount();
+    }
+
+    private void CloseFind()
+    {
+        FindBar.Visibility = Visibility.Collapsed;
+        FindCount.Text = string.Empty;
+        Editor.Focus(FocusState.Programmatic);
+    }
+
+    private void UpdateFindCount()
+    {
+        string term = FindBox.Text;
+        if (term.Length == 0)
+        {
+            FindCount.Text = string.Empty;
+            return;
+        }
+
+        int count = 0;
+        string text = Editor.Text;
+        for (int i = text.IndexOf(term, StringComparison.CurrentCultureIgnoreCase); i >= 0 && count < 10000; i = text.IndexOf(term, i + term.Length, StringComparison.CurrentCultureIgnoreCase)) count++;
+        FindCount.Text = count == 0 ? "없음" : $"{count:N0}개";
+    }
+
+    private void Find(bool forward)
+    {
+        string term = FindBox.Text;
+        if (term.Length == 0)
+        {
+            _ = OpenFindAsync();
+            return;
+        }
+
+        string text = Editor.Text;
+        int start = forward ? Editor.SelectionStart + Math.Max(Editor.SelectionLength, 0) : Editor.SelectionStart - 1;
+        int found = forward
+            ? text.IndexOf(term, Math.Clamp(start, 0, text.Length), StringComparison.CurrentCultureIgnoreCase)
+            : start < 0 ? -1 : text.LastIndexOf(term, Math.Clamp(start, 0, Math.Max(0, text.Length - 1)), StringComparison.CurrentCultureIgnoreCase);
+
+        // Wrap around at the end (or start).
+        if (found < 0) found = forward ? text.IndexOf(term, StringComparison.CurrentCultureIgnoreCase) : text.LastIndexOf(term, StringComparison.CurrentCultureIgnoreCase);
+        if (found < 0)
+        {
+            FindCount.Text = "없음";
+            return;
+        }
+
+        bool keepFocus = FindBox.FocusState != FocusState.Unfocused;
+        Editor.Focus(FocusState.Programmatic);
+        Editor.Select(found, term.Length);
+        if (keepFocus) FindBox.Focus(FocusState.Programmatic);
+        _findFrom = found;
+    }
+
+    private void FindBox_KeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == VirtualKey.Enter)
+        {
+            bool shift = InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Shift).HasFlag(CoreVirtualKeyStates.Down);
+            Find(forward: !shift);
+            e.Handled = true;
+        }
+    }
+
+    private void FindBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        UpdateFindCount();
+        if (FindBox.Text.Length > 0)
+        {
+            // Search as you type, from where the last match started.
+            Editor.Select(Math.Min(_findFrom, Editor.Text.Length), 0);
+            Find(forward: true);
+        }
+    }
+
+    private void Find_Click(object sender, RoutedEventArgs e) => _ = OpenFindAsync();
+
+    private void FindNext_Click(object sender, RoutedEventArgs e) => Find(forward: true);
+
+    private void FindPrevious_Click(object sender, RoutedEventArgs e) => Find(forward: false);
+
+    private void FindClose_Click(object sender, RoutedEventArgs e) => CloseFind();
 
     private void ChangeFontSize(double delta)
     {

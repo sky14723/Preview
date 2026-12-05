@@ -485,9 +485,26 @@ public sealed partial class MainWindow : Window
 
         LoadedImage? image = null;
         string? error = null;
+        Microsoft.Graphics.Canvas.CanvasBitmap? quick = null;
         try
         {
-            image = await _cache.Get(path);
+            var full = _cache.Get(path);
+            if (!full.IsCompleted && !IsAnimated(path))
+            {
+                // A big photo can take a moment: show a quick, smaller decode first.
+                var preview = Task.Run(() => ImageLoader.LoadScaledAsync(path, Microsoft.Graphics.Canvas.CanvasDevice.GetSharedDevice(), 1600));
+                if (await Task.WhenAny(full, preview) == preview && preview.IsCompletedSuccessfully && !full.IsCompleted && token == _loadToken)
+                {
+                    quick = preview.Result;
+                    Viewer.SetImage(quick);
+                }
+                else
+                {
+                    _ = preview.ContinueWith(static t => { if (t.IsCompletedSuccessfully) t.Result.Dispose(); }, TaskScheduler.Default);
+                }
+            }
+
+            image = await full;
         }
         catch (Exception ex)
         {
@@ -495,24 +512,30 @@ public sealed partial class MainWindow : Window
         }
 
         // A newer navigation started while this one was decoding.
-        if (token != _loadToken) return;
+        if (token != _loadToken)
+        {
+            quick?.Dispose();
+            return;
+        }
 
         _current = image;
         if (image is not null)
         {
             Viewer.SetImage(image.Bitmap);
+            Viewer.SetFrames(image.Frames);
         }
         else
         {
             Viewer.ShowMessage(DescribeError(path, error));
         }
 
+        quick?.Dispose();
         UpdateStatus();
         UpdateInfoPanel();
 
-        // Pre-decode neighbours, release everything else.
-        var keep = new List<string>(3) { path };
-        foreach (int offset in (ReadOnlySpan<int>)[1, -1])
+        // Pre-decode neighbours (two ahead in the direction you're going), release everything else.
+        var keep = new List<string>(4) { path };
+        foreach (int offset in _direction >= 0 ? (ReadOnlySpan<int>)[1, 2, -1] : (ReadOnlySpan<int>)[-1, -2, 1])
         {
             if (_nav.Peek(offset) is { } neighbour)
             {
@@ -535,7 +558,22 @@ public sealed partial class MainWindow : Window
         };
     }
 
-    private void Go(int offset) => GoTo(_nav.Index + offset);
+    private int _direction = 1;
+
+    private static bool IsAnimated(string path) => Path.GetExtension(path).ToLowerInvariant() is ".gif" or ".webp";
+
+    private void Go(int offset)
+    {
+        _direction = Math.Sign(offset);
+        if (_slideshow is not null && _nav.Files.Count > 0)
+        {
+            // The slide show goes round and round.
+            GoTo(((_nav.Index + offset) % _nav.Files.Count + _nav.Files.Count) % _nav.Files.Count);
+            return;
+        }
+
+        GoTo(_nav.Index + offset);
+    }
 
     private void GoTo(int index)
     {
@@ -831,8 +869,20 @@ public sealed partial class MainWindow : Window
             case VirtualKey.E when !ctrl:
                 _ = EditCurrentAsync();
                 break;
+            case VirtualKey.C when ctrl:
+                _ = CopyCurrentAsync();
+                break;
+            case VirtualKey.P when ctrl:
+                _ = PrintCurrentAsync();
+                break;
+            case VirtualKey.F5:
+                if (_slideshow is null) StartSlideshow(); else StopSlideshow();
+                break;
             case VirtualKey.F11:
                 ToggleFullScreen();
+                break;
+            case VirtualKey.Escape when _slideshow is not null:
+                StopSlideshow();
                 break;
             case VirtualKey.Escape when IsFullScreen:
                 ToggleFullScreen();
@@ -925,7 +975,110 @@ public sealed partial class MainWindow : Window
 
     private void Edit_Click(object sender, RoutedEventArgs e) => _ = EditCurrentAsync();
 
-    private void BackToBrowser() => BackToBrowserFrom(_nav.Current);
+    private void BackToBrowser()
+    {
+        StopSlideshow();
+        BackToBrowserFrom(_nav.Current);
+    }
+
+    // ---- Copy, print, slide show -------------------------------------------
+
+    /// <summary>Ctrl+C: the picture (for pasting into chat, Word, Paint) and the file (for pasting in Explorer).</summary>
+    private async Task CopyCurrentAsync()
+    {
+        if (_nav.Current is not { } path || _current is not { } image) return;
+        try
+        {
+            var data = new DataPackage { RequestedOperation = DataPackageOperation.Copy };
+            var png = new Windows.Storage.Streams.InMemoryRandomAccessStream();
+            await image.Bitmap.SaveAsync(png, Microsoft.Graphics.Canvas.CanvasBitmapFileFormat.Png);
+            png.Seek(0);
+            data.SetBitmap(Windows.Storage.Streams.RandomAccessStreamReference.CreateFromStream(png));
+            if (!Archives.ArchivePath.IsVirtual(path))
+            {
+                var file = await Windows.Storage.StorageFile.GetFileFromPathAsync(path);
+                data.SetStorageItems([file]);
+            }
+
+            Clipboard.SetContent(data);
+            Clipboard.Flush();
+            StatusFile.Text = "사진을 복사했어요. 다른 앱이나 탐색기에 붙여넣을 수 있어요.";
+        }
+        catch (Exception ex)
+        {
+            StatusFile.Text = $"복사하지 못했어요: {ex.Message}";
+        }
+    }
+
+    /// <summary>Ctrl+P: Windows' own "사진 인쇄" window (the one Explorer uses).</summary>
+    private async Task PrintCurrentAsync()
+    {
+        if (_nav.Current is not { } path || FileKinds.Get(path) != FileKind.Image) return;
+        StopSlideshow();
+        string file = path;
+        if (Archives.ArchivePath.TryParse(path, out var archive, out var key))
+        {
+            // A picture inside an archive: print a temporary copy.
+            byte[] bytes = await Task.Run(() => Archives.ArchiveStore.Read(archive, key));
+            string folder = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "Preview", "print")).FullName;
+            file = Path.Combine(folder, Path.GetFileName(key));
+            await File.WriteAllBytesAsync(file, bytes);
+        }
+
+        if (!PrintFile(file)) StatusFile.Text = "이 사진은 인쇄할 수 없어요. Windows에 사진 인쇄 기능이 없거나 이 형식을 지원하지 않아요.";
+    }
+
+    internal static bool PrintFile(string path)
+    {
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true, Verb = "print" })?.Dispose();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.Write($"print {path}: {ex.Message}");
+            return false;
+        }
+    }
+
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _slideshow;
+    private double _slideSeconds = 3;
+    private bool _slideFullScreen;
+
+    /// <summary>F5: full screen, next picture every few seconds; Esc stops.</summary>
+    private void StartSlideshow()
+    {
+        if (!IsViewerVisible || _nav.Files.Count < 2) return;
+        _slideshow?.Stop();
+        _slideFullScreen = !IsFullScreen;
+        if (_slideFullScreen) ToggleFullScreen();
+        _slideshow = DispatcherQueue.CreateTimer();
+        _slideshow.Interval = TimeSpan.FromSeconds(_slideSeconds);
+        _slideshow.Tick += (_, _) => Go(1);
+        _slideshow.Start();
+        StatusFile.Text = $"슬라이드 쇼: {_slideSeconds:0}초마다 넘겨요. Esc로 멈춰요.";
+    }
+
+    private void StopSlideshow()
+    {
+        if (_slideshow is null) return;
+        _slideshow.Stop();
+        _slideshow = null;
+        if (_slideFullScreen && IsFullScreen) ToggleFullScreen();
+    }
+
+    private void Slideshow_Click(object sender, RoutedEventArgs e) => StartSlideshow();
+
+    private void SlideInterval_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: string tag } && double.TryParse(tag, System.Globalization.CultureInfo.InvariantCulture, out double seconds)) _slideSeconds = seconds;
+        StartSlideshow();
+    }
+
+    private void Copy_Click(object sender, RoutedEventArgs e) => _ = CopyCurrentAsync();
+
+    private void Print_Click(object sender, RoutedEventArgs e) => _ = PrintCurrentAsync();
 
     private void BackToBrowser_Click(object sender, RoutedEventArgs e) => BackToBrowser();
 

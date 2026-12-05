@@ -44,6 +44,11 @@
                     <FontIcon Glyph="&#xE8A7;" />
                 </AppBarButton.Icon>
             </AppBarButton>
+            <AppBarButton Click="Find_Click" Label="찾기" ToolTipService.ToolTip="찾기 (Ctrl+F, 다음 F3)">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE721;" />
+                </AppBarButton.Icon>
+            </AppBarButton>
             <AppBarSeparator />
             <AppBarToggleButton
                 x:Name="WrapToggle"
@@ -79,6 +84,7 @@
             IsReadOnly="True"
             IsSpellCheckEnabled="False"
             IsTextPredictionEnabled="False"
+            SelectionHighlightColorWhenNotFocused="{ThemeResource AccentFillColorDefaultBrush}"
             ScrollViewer.HorizontalScrollBarVisibility="Auto"
             ScrollViewer.VerticalScrollBarVisibility="Auto"
             TextChanged="Editor_TextChanged"
@@ -93,6 +99,39 @@
             HorizontalScrollMode="Auto"
             IsTabStop="True"
             Visibility="Collapsed" />
+
+        <!-- Find bar (Ctrl+F) -->
+        <Border
+            x:Name="FindBar"
+            Grid.Row="1"
+            Margin="0,8,28,0"
+            Padding="8,6"
+            HorizontalAlignment="Right"
+            VerticalAlignment="Top"
+            Background="{ThemeResource SolidBackgroundFillColorBaseBrush}"
+            BorderBrush="{ThemeResource SurfaceStrokeColorDefaultBrush}"
+            BorderThickness="1"
+            CornerRadius="6"
+            Visibility="Collapsed">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBox
+                    x:Name="FindBox"
+                    Width="220"
+                    KeyDown="FindBox_KeyDown"
+                    PlaceholderText="찾을 내용"
+                    TextChanged="FindBox_TextChanged" />
+                <TextBlock x:Name="FindCount" MinWidth="56" VerticalAlignment="Center" Opacity="0.7" />
+                <Button Click="FindPrevious_Click" ToolTipService.ToolTip="이전 (Shift+Enter, Shift+F3)">
+                    <FontIcon FontSize="12" Glyph="&#xE70E;" />
+                </Button>
+                <Button Click="FindNext_Click" ToolTipService.ToolTip="다음 (Enter, F3)">
+                    <FontIcon FontSize="12" Glyph="&#xE70D;" />
+                </Button>
+                <Button Click="FindClose_Click" ToolTipService.ToolTip="닫기 (Esc)">
+                    <FontIcon FontSize="12" Glyph="&#xE711;" />
+                </Button>
+            </StackPanel>
+        </Border>
 
         <Grid x:Name="StatusBar" Grid.Row="2" Padding="12,4" ColumnSpacing="20">
             <Grid.ColumnDefinitions>

@@ -122,6 +122,16 @@
                     <FontIcon Glyph="&#xE70F;" />
                 </AppBarButton.Icon>
             </AppBarButton>
+            <AppBarButton Click="Copy_Click" Label="복사" ToolTipService.ToolTip="사진 복사 (Ctrl+C)">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE8C8;" />
+                </AppBarButton.Icon>
+            </AppBarButton>
+            <AppBarButton Click="Print_Click" Label="인쇄" ToolTipService.ToolTip="인쇄 (Ctrl+P)">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE749;" />
+                </AppBarButton.Icon>
+            </AppBarButton>
             <AppBarSeparator />
             <AppBarToggleButton
                 x:Name="ThumbToggle"
@@ -146,6 +156,21 @@
                 <AppBarButton.Icon>
                     <FontIcon Glyph="&#xE740;" />
                 </AppBarButton.Icon>
+            </AppBarButton>
+            <AppBarButton Label="슬라이드 쇼" ToolTipService.ToolTip="슬라이드 쇼 (F5, Esc로 멈춤)">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE786;" />
+                </AppBarButton.Icon>
+                <AppBarButton.Flyout>
+                    <MenuFlyout>
+                        <MenuFlyoutItem Click="Slideshow_Click" Text="시작 (F5)" />
+                        <MenuFlyoutSeparator />
+                        <MenuFlyoutItem Click="SlideInterval_Click" Tag="2" Text="2초마다" />
+                        <MenuFlyoutItem Click="SlideInterval_Click" Tag="3" Text="3초마다" />
+                        <MenuFlyoutItem Click="SlideInterval_Click" Tag="5" Text="5초마다" />
+                        <MenuFlyoutItem Click="SlideInterval_Click" Tag="10" Text="10초마다" />
+                    </MenuFlyout>
+                </AppBarButton.Flyout>
             </AppBarButton>
         </CommandBar>
 
