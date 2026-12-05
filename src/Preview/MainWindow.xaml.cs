@@ -141,9 +141,9 @@ public sealed partial class MainWindow : Window
         window.BringToFront();
     }
 
-    private void OnActivated(object sender, WindowActivatedEventArgs args)
+    private void OnActivated(object sender, Microsoft.UI.Xaml.WindowActivatedEventArgs args)
     {
-        if (args.WindowActivationState == WindowActivationState.Deactivated || _justOpened is not { } recent) return;
+        if (args.WindowActivationState == Microsoft.UI.Xaml.WindowActivationState.Deactivated || _justOpened is not { } recent) return;
         if (DateTime.UtcNow - _justOpenedAt < TimeSpan.FromMilliseconds(800))
         {
             recent.BringToFront();
