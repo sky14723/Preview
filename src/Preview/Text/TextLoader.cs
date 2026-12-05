@@ -2,7 +2,11 @@ using System.Text;
 
 namespace Preview.Text;
 
-public sealed record TextContent(string Text, string EncodingName, bool Truncated, long FileSize);
+public sealed record TextContent(string Text, string EncodingName, bool Truncated, long FileSize)
+{
+    /// <summary>Encoding to save with, so an edited file keeps its original encoding (and BOM).</summary>
+    public Encoding SaveEncoding { get; init; } = new UTF8Encoding(false);
+}
 
 /// <summary>Reads a text file and works out its encoding: BOM, then strict UTF-8, then Korean CP949 (EUC-KR).</summary>
 public static class TextLoader
@@ -35,7 +39,15 @@ public static class TextLoader
 
         bool truncated = size > bytes.Length;
         var (text, name) = Decode(bytes, truncated);
-        return new TextContent(text, name, truncated, size);
+        Encoding save = name switch
+        {
+            "UTF-8 (BOM)" => new UTF8Encoding(true),
+            "UTF-16 LE" => new UnicodeEncoding(false, true),
+            "UTF-16 BE" => new UnicodeEncoding(true, true),
+            "EUC-KR (CP949)" => Encoding.GetEncoding(949),
+            _ => new UTF8Encoding(false),
+        };
+        return new TextContent(text, name, truncated, size) { SaveEncoding = save };
     }
 
     private static (string Text, string Name) Decode(byte[] bytes, bool truncated)

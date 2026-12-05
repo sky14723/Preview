@@ -18,6 +18,8 @@ namespace Preview;
 
 public sealed partial class MainWindow : Window
 {
+    private bool _closeConfirmed;
+
     private static readonly string AppName = AppInfo.DisplayName;
 
     private readonly FolderNavigator _nav = new();
@@ -66,6 +68,18 @@ public sealed partial class MainWindow : Window
         Viewer.ZoomChanged += (_, _) => UpdateStatus();
         Browser.FileOpenRequested += (_, path) => OpenInNewWindow(path);
         Browser.OwnerWindow = Microsoft.UI.Win32Interop.GetWindowFromWindowId(AppWindow.Id);
+        TextViewer.OwnerWindow = Browser.OwnerWindow;
+        // Unsaved text edits: ask before the window closes.
+        AppWindow.Closing += async (_, args) =>
+        {
+            if (_closeConfirmed || TextViewer.Visibility != Visibility.Visible || !TextViewer.HasUnsavedChanges) return;
+            args.Cancel = true;
+            if (await TextViewer.ConfirmLeaveAsync())
+            {
+                _closeConfirmed = true;
+                Close();
+            }
+        };
         Activated += OnActivated;
         PdfViewer.BackRequested += (_, _) => BackToBrowserFrom(PdfViewer.FilePath);
         TextViewer.BackRequested += (_, _) => BackToBrowserFrom(TextViewer.FilePath);

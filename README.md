@@ -83,6 +83,12 @@ PDFium(Chrome의 PDF 엔진)으로 그려요. 화면에 보이는 쪽만 화면 
 
 .txt, .log, .md, .csv, .json, .xml, 소스 코드 등. 인코딩(UTF-8, UTF-16, 한글 EUC-KR/CP949)을 자동으로 알아내요. 자동 줄 바꿈 켜기·끄기, 글자 크기 Ctrl++ / Ctrl+-. 8MB가 넘는 파일은 앞부분만 보여줘요.
 
+- **마크다운(.md)** 은 서식 있는 문서로 보여요. 제목, 굵게·기울임·취소선, 코드, 링크, 그림(같은 폴더 기준 상대 경로), 목록·할 일 목록, 인용, 표, 구분선을 그려요. "원문 보기"로 원래 글자로 바꿀 수 있어요.
+- **XML·JSON** 은 코드 편집기처럼 들여쓰기를 정리하고 태그·속성·값·주석(JSON은 키·문자열·숫자)에 색을 입혀요. 형식이 깨진 파일은 원문 그대로, 아주 큰 파일은 색 없이 들여쓰기만 해서 보여줘요.
+- **편집:** 평소에는 읽기 전용이고, "편집"(Ctrl+E)을 누르면 고칠 수 있어요. Ctrl+S로 저장하면 원래 인코딩(BOM 포함)과 줄 바꿈 방식(CRLF/LF)을 그대로 지켜요. 저장하지 않고 나가거나 창을 닫으면 저장할지 물어봐요.
+- **기본 앱으로 열기:** 툴바에 "메모장에서 열기"처럼 Windows 기본 앱 버튼이 있어요. 기본 앱이 미리보기 자신이면 "다른 앱으로 열기"로 바뀌고 앱 선택 창이 떠요.
+- 상태 표시줄과 파일 목록에 "파워셸 스크립트", "로그 파일"처럼 파일 형식 이름이 나와요.
+
 ## 문서 미리보기
 
 Word·PowerPoint·Excel(.docx .doc .pptx .ppt .xlsx .xls 등), 한글(.hwp .hwpx)을 Preview 창 안에서 보여줘요.
@@ -154,7 +160,7 @@ mp4, mov, mkv, webm, avi, wmv, ts, 3gp 등 동영상과 mp3, m4a, wav, flac, ogg
 
 ## 설치와 업데이트
 
-- **설치:** Releases의 `Preview-<버전>-win-x64-setup.exe`(ARM PC는 `win-arm64`)를 실행하세요. 관리자 권한 없이 `%LOCALAPPDATA%\Programs\Preview`에 설치되고, 시작 메뉴에 "미리보기"가 생겨요. 제거하면 파일 연결도 같이 지워요.
+- **설치:** Releases의 `Preview-<버전>-win-x64-setup.exe`(ARM PC는 `win-arm64`)를 실행하세요. 관리자 권한 없이 `%LOCALAPPDATA%\Programs\Preview`에 설치되고, 시작 메뉴에 "미리보기"가 생겨요. 한국어 Windows에서는 설치·제거 화면도 "미리보기 설치", "미리보기 제거"로 나와요. 제거하면 파일 연결도 같이 지워요.
 - **업데이트 창:** "보기 → 업데이트…"나 시작 메뉴의 "미리보기 업데이트"(`Preview.exe --update`)로 업데이트 창을 따로 열 수 있어요. 현재 버전, 새 버전과 바뀐 내용, 내려받기 진행률이 보이고, "실행할 때 자동으로 확인"을 끌 수도 있어요.
 - **업데이트 확인:** 파일 목록이나 파일을 열 때 잠깐 뒤 [`updates/latest.json`](updates/latest.json)을 확인해요. 새 버전이 있으면 "지금 업데이트 / 나중에"를 물어보고, "나중에"를 고르면 그 버전은 하루 동안 다시 묻지 않아요. 
 - **업데이트 과정:** Preview가 zip을 내려받아 SHA-256을 확인한 뒤, 별도 프로그램 `PreviewUpdater.exe`를 임시 폴더에서 실행하고 꺼져요. 업데이트 프로그램은 같은 폴더에서 실행 중인 Preview 창(뷰어 창, 감시 프로세스 포함)을 모두 닫고 파일을 바꾼 다음 Preview를 다시 열어요. 중간에 실패하면 이전 파일을 되돌려 놓아요.
@@ -171,4 +177,4 @@ dotnet publish src/Preview.Updater/Preview.Updater.csproj -c Release -r win-x64 
 copy out\updater-x64\PreviewUpdater.exe out\win-x64\
 ```
 
-`out/win-x64/Preview.exe`를 실행하면 돼요. GitHub에 올릴 때마다 Actions가 x64·ARM64로 빌드하고, 결과물을 Artifacts로 내려받을 수 있어요.
+`out/win-x64/Preview.exe`를 실행하면 돼요. 결과물에는 실행에 필요 없는 .winmd 파일은 빠져 있어요. 나머지 DLL은 Windows가 exe 옆에서 찾기 때문에 같은 폴더에 있어야 해요. GitHub에 올릴 때마다 Actions가 x64·ARM64로 빌드하고, 결과물을 Artifacts로 내려받을 수 있어요.

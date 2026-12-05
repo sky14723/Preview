@@ -47,6 +47,7 @@
     <PackageReference Include="Microsoft.Graphics.Win2D" Version="1.4.0" />
     <PackageReference Include="SharpCompress" Version="1.0.0" />
     <PackageReference Include="HtmlAgilityPack" Version="1.13.1" />
+    <PackageReference Include="Markdig" Version="1.6.0" />
     <!-- PDFium (PDF engine used by Chrome), prebuilt by bblanchon/pdfium-binaries -->
     <PackageReference Include="bblanchon.PDFium.Win32" Version="160.0.8193" />
   </ItemGroup>
@@ -57,6 +58,14 @@
   -->
   <Target Name="TrimLanguageFolders" AfterTargets="Publish" Condition="'$(OS)' == 'Windows_NT'">
     <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -Command &quot;Get-ChildItem -Directory -LiteralPath '$(PublishDir.TrimEnd('\'))' | Where-Object { $_.Name -match '^[a-z]{2,3}(-[A-Za-z0-9]+)+$' -and $_.Name -notin @('en-US','ko-KR') } | Remove-Item -Recurse -Force&quot;" />
+  </Target>
+
+  <!-- .winmd files are build-time metadata only; the app doesn't read them at run time. -->
+  <Target Name="RemoveWinmdFromPublish" AfterTargets="Publish">
+    <ItemGroup>
+      <_PublishedWinmd Include="$(PublishDir)**\*.winmd" />
+    </ItemGroup>
+    <Delete Files="@(_PublishedWinmd)" />
   </Target>
 
 </Project>

@@ -1,16 +1,31 @@
+using System.Text;
 using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using Preview.Shell;
 using Windows.System;
 using Windows.UI.Core;
 
 namespace Preview.Text;
 
-/// <summary>Read-only text viewer with encoding detection.</summary>
+/// <summary>
+/// Text viewer with encoding detection. Markdown shows as a formatted document and XML/JSON with
+/// colors and indentation; "편집" switches to an editor that saves in the file's own encoding.
+/// </summary>
 public sealed partial class TextView : UserControl
 {
+    private enum Kind { Plain, Markdown, Code }
+
     private string? _path;
+    private TextContent? _content;
+    private Kind _kind;
+    private string _newline = "\r\n";
+    private bool _editing;
+    private bool _dirty;
+    private bool _settingText;
+    private int _renderToken;
 
     public TextView()
     {
@@ -19,22 +34,42 @@ public sealed partial class TextView : UserControl
 
     public event EventHandler? BackRequested;
 
+    /// <summary>Window handle for Windows' "open with" picker.</summary>
+    public nint OwnerWindow { get; set; }
+
     /// <summary>In a separate viewer window the back button closes the window instead.</summary>
     public void UseCloseButton()
     {
-        BackGlyph.Glyph = "\uE711";
+        BackGlyph.Glyph = "";
         BackButton.Label = "닫기";
         ToolTipService.SetToolTip(BackButton, "닫기 (Esc)");
     }
 
     public string? FilePath => _path;
 
+    /// <summary>True while there are edits that haven't been saved.</summary>
+    public bool HasUnsavedChanges => _editing && _dirty;
+
+    private static Kind KindOf(string path) =>
+        Path.GetExtension(path).ToLowerInvariant() is ".md" or ".markdown" or ".mdown" or ".mkd" ? Kind.Markdown
+        : CodeFormatter.CanFormat(path) ? Kind.Code
+        : Kind.Plain;
+
     public async Task OpenAsync(string path)
     {
         _path = path;
+        _content = null;
+        _kind = KindOf(path);
+        SetEditing(false);
         StatusFile.Text = path;
+        StatusType.Text = FileTypeNames.For(path);
         StatusNote.Text = StatusEncoding.Text = StatusSize.Text = string.Empty;
-        Editor.Text = string.Empty;
+        SetEditorText(string.Empty);
+        RichScroller.Content = null;
+        SourceToggle.IsChecked = false;
+        SourceToggle.Visibility = _kind == Kind.Plain ? Visibility.Collapsed : Visibility.Visible;
+        SourceToggle.Label = _kind == Kind.Markdown ? "원문 보기" : "원본 그대로 보기";
+        UpdateOpenInAppButton(path);
 
         TextContent content;
         try
@@ -43,23 +78,243 @@ public sealed partial class TextView : UserControl
         }
         catch (Exception ex)
         {
-            if (_path == path) Editor.Text = $"파일을 열 수 없어요.\n{ex.Message}";
+            if (_path == path) SetEditorText($"파일을 열 수 없어요.\n{ex.Message}");
+            ShowEditor();
             return;
         }
 
         if (_path != path) return;
-        Editor.Text = content.Text;
+        _content = content;
+        _newline = content.Text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : content.Text.Contains('\n') ? "\n" : "\r\n";
         StatusEncoding.Text = content.EncodingName;
         StatusSize.Text = $"{Math.Ceiling(content.FileSize / 1024.0):N0} KB";
         StatusNote.Text = content.Truncated ? $"앞부분 {TextLoader.MaxBytes / (1024 * 1024)}MB만 표시" : string.Empty;
+        SetEditorText(content.Text);
+        await ShowCurrentViewAsync();
+    }
+
+    private void UpdateOpenInAppButton(string path)
+    {
+        var app = DefaultApp.For(path);
+        bool usable = app.Executable is not null && !app.IsPreview;
+        string label = usable ? $"{app.Name ?? Path.GetFileNameWithoutExtension(app.Executable)}에서 열기" : "다른 앱으로 열기";
+        OpenInAppButton.Label = label;
+        ToolTipService.SetToolTip(OpenInAppButton, usable ? $"{label} (Windows 기본 앱)" : "열 앱을 골라서 열기");
+    }
+
+    private void SetEditorText(string text)
+    {
+        _settingText = true;
+        Editor.Text = text;
+        _settingText = false;
+        _dirty = false;
+    }
+
+    private void Editor_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_settingText || !_editing) return;
+        if (!_dirty)
+        {
+            _dirty = true;
+            UpdateTitleNote();
+        }
+    }
+
+    private void UpdateTitleNote()
+    {
+        if (_editing) StatusNote.Text = _dirty ? "편집 중 · 저장 안 됨" : "편집 중";
+    }
+
+    // ---- Formatted / raw view -------------------------------------------------
+
+    private bool ShowsFormatted => _kind != Kind.Plain && !_editing && SourceToggle.IsChecked != true && _content is not null;
+
+    private void ShowEditor()
+    {
+        Editor.Visibility = Visibility.Visible;
+        RichScroller.Visibility = Visibility.Collapsed;
+    }
+
+    private async Task ShowCurrentViewAsync()
+    {
+        int token = ++_renderToken;
+        if (!ShowsFormatted)
+        {
+            ShowEditor();
+            return;
+        }
+
+        string text = Editor.Text.Replace("\r\n", "\n").Replace('\r', '\n');
+        string? folder = _path is null ? null : Path.GetDirectoryName(_path);
+        double size = Editor.FontSize;
+        try
+        {
+            if (_kind == Kind.Markdown)
+            {
+                RichScroller.Content = MarkdownRenderer.Render(text, folder, size + 1);
+            }
+            else
+            {
+                bool json = _path is not null && CodeFormatter.IsJson(_path);
+                var (indented, error) = await Task.Run(() => CodeFormatter.Indent(text, json));
+                if (token != _renderToken) return;
+                if (error is not null) StatusNote.Text = "형식 오류가 있어 들여쓰기 없이 보여줘요";
+                if (indented.Length > CodeFormatter.MaxColoredChars)
+                {
+                    // Too big to color quickly: show the tidy text in the plain viewer.
+                    SetEditorText(indented);
+                    ShowEditor();
+                    StatusNote.Text = "파일이 커서 색 없이 들여쓰기만 해서 보여줘요";
+                    return;
+                }
+
+                bool dark = ActualTheme == ElementTheme.Dark;
+                RichScroller.Content = CodeFormatter.Colorize(indented, json, dark, Editor.FontFamily, size);
+            }
+
+            Editor.Visibility = Visibility.Collapsed;
+            RichScroller.Visibility = Visibility.Visible;
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.Write($"formatted view: {ex.Message}");
+            ShowEditor();
+        }
+    }
+
+    private async void Source_Click(object sender, RoutedEventArgs e)
+    {
+        if (_content is not null && !_editing) SetEditorText(_content.Text);
+        await ShowCurrentViewAsync();
+    }
+
+    // ---- Editing -------------------------------------------------------------
+
+    private void SetEditing(bool on)
+    {
+        _editing = on;
+        EditToggle.IsChecked = on;
+        Editor.IsReadOnly = !on;
+        SaveButton.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        SourceToggle.IsEnabled = !on;
+        if (!on) _dirty = false;
+        if (on) UpdateTitleNote();
+    }
+
+    private async void Edit_Click(object sender, RoutedEventArgs e)
+    {
+        bool wantEdit = EditToggle.IsChecked == true;
+        EditToggle.IsChecked = _editing; // decided below
+        if (wantEdit) await StartEditingAsync();
+        else await StopEditingAsync();
+    }
+
+    private async Task StartEditingAsync()
+    {
+        if (_editing || _content is null || _path is null) return;
+        if (_content.Truncated)
+        {
+            StatusNote.Text = "파일이 너무 커서 앞부분만 열었기 때문에 편집할 수 없어요";
+            return;
+        }
+
+        // Edit the file as it is on disk, not the re-indented view.
+        SetEditorText(_content.Text);
+        SetEditing(true);
+        await ShowCurrentViewAsync();
         Editor.Focus(FocusState.Programmatic);
+    }
+
+    private async Task StopEditingAsync()
+    {
+        if (!_editing) return;
+        if (!await ConfirmLeaveAsync()) return;
+        SetEditing(false);
+        if (_content is not null) SetEditorText(_content.Text);
+        StatusNote.Text = string.Empty;
+        await ShowCurrentViewAsync();
+    }
+
+    /// <summary>Asks to save unsaved edits. False means "cancel, stay here".</summary>
+    public async Task<bool> ConfirmLeaveAsync()
+    {
+        if (!HasUnsavedChanges) return true;
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = "저장하지 않은 내용이 있어요",
+            Content = $"{Path.GetFileName(_path)}의 바뀐 내용을 저장할까요?",
+            PrimaryButtonText = "저장",
+            SecondaryButtonText = "저장 안 함",
+            CloseButtonText = "취소",
+            DefaultButton = ContentDialogButton.Primary,
+        };
+        switch (await dialog.ShowAsync())
+        {
+            case ContentDialogResult.Primary:
+                return await SaveAsync();
+            case ContentDialogResult.Secondary:
+                _dirty = false;
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private async void Save_Click(object sender, RoutedEventArgs e) => await SaveAsync();
+
+    private async Task<bool> SaveAsync()
+    {
+        if (!_editing || _path is not { } path || _content is not { } content) return false;
+        // TextBox uses '\r' for line breaks; write the file's own line ending style back.
+        string text = Editor.Text.Replace("\r\n", "\n").Replace('\r', '\n');
+        if (_newline != "\n") text = text.Replace("\n", _newline);
+        var encoding = content.SaveEncoding;
+        try
+        {
+            await Task.Run(() =>
+            {
+                byte[] preamble = encoding.GetPreamble();
+                byte[] body = encoding.GetBytes(text);
+                string temp = path + ".preview-save";
+                using (var stream = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
+                {
+                    stream.Write(preamble);
+                    stream.Write(body);
+                }
+
+                File.Move(temp, path, overwrite: true);
+            });
+        }
+        catch (Exception ex)
+        {
+            await new ContentDialog
+            {
+                XamlRoot = XamlRoot,
+                Title = "저장하지 못했어요",
+                Content = ex.Message,
+                CloseButtonText = "확인",
+            }.ShowAsync();
+            return false;
+        }
+
+        _content = content with { Text = text, FileSize = new FileInfo(path).Length };
+        _dirty = false;
+        StatusSize.Text = $"{Math.Ceiling(_content.FileSize / 1024.0):N0} KB";
+        StatusNote.Text = $"저장했어요 ({DateTime.Now:HH:mm:ss})";
+        return true;
     }
 
     public void Close()
     {
         _path = null;
-        Editor.Text = string.Empty;
+        _content = null;
+        SetEditing(false);
+        SetEditorText(string.Empty);
+        RichScroller.Content = null;
     }
+
+    // ---- Keys and toolbar ---------------------------------------------------------
 
     /// <summary>Called by the window for every key press while this screen is showing.</summary>
     public void HandleKey(KeyRoutedEventArgs e)
@@ -67,8 +322,18 @@ public sealed partial class TextView : UserControl
         bool ctrl = InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control).HasFlag(CoreVirtualKeyStates.Down);
         switch (e.Key)
         {
+            case VirtualKey.Escape when _editing:
+                _ = StopEditingAsync();
+                break;
             case VirtualKey.Escape:
                 BackRequested?.Invoke(this, EventArgs.Empty);
+                break;
+            case VirtualKey.S when ctrl && _editing:
+                _ = SaveAsync();
+                break;
+            case VirtualKey.E when ctrl:
+                if (_editing) _ = StopEditingAsync();
+                else _ = StartEditingAsync();
                 break;
             case (VirtualKey)187 or VirtualKey.Add when ctrl:
                 ChangeFontSize(2);
@@ -83,9 +348,21 @@ public sealed partial class TextView : UserControl
         e.Handled = true;
     }
 
-    private void ChangeFontSize(double delta) => Editor.FontSize = Math.Clamp(Editor.FontSize + delta, 8, 48);
+    private void ChangeFontSize(double delta)
+    {
+        Editor.FontSize = Math.Clamp(Editor.FontSize + delta, 8, 48);
+        if (ShowsFormatted) _ = ShowCurrentViewAsync();
+    }
 
-    private void Back_Click(object sender, RoutedEventArgs e) => BackRequested?.Invoke(this, EventArgs.Empty);
+    private async void Back_Click(object sender, RoutedEventArgs e)
+    {
+        if (await ConfirmLeaveAsync()) BackRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void OpenInApp_Click(object sender, RoutedEventArgs e)
+    {
+        if (_path is { } path) DefaultApp.Open(path, OwnerWindow);
+    }
 
     private void Wrap_Click(object sender, RoutedEventArgs e) =>
         Editor.TextWrapping = WrapToggle.IsChecked == true ? TextWrapping.Wrap : TextWrapping.NoWrap;
@@ -95,7 +372,11 @@ public sealed partial class TextView : UserControl
     private void FontLarger_Click(object sender, RoutedEventArgs e) => ChangeFontSize(2);
 
     /// <summary>Gives keyboard focus to this screen so its shortcuts work right away.</summary>
-    public void FocusContent() => Editor.Focus(FocusState.Programmatic);
+    public void FocusContent()
+    {
+        if (RichScroller.Visibility == Visibility.Visible) RichScroller.Focus(FocusState.Programmatic);
+        else Editor.Focus(FocusState.Programmatic);
+    }
 
     /// <summary>Hides the toolbar and status bar (and page list) while the window is full screen.</summary>
     public void SetFullScreen(bool on)
