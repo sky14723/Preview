@@ -113,6 +113,7 @@ public sealed partial class MusicPlayerWindow : Window
 
         AppWindow.Resize(new Windows.Graphics.SizeInt32(Scale(400), Scale(FullHeight)));
         ApplyPlayerSize();
+        BlockMaximize();
 
         // Title, artist and album stay on one line and scroll sideways when they don't fit.
         bool marquees = false;
@@ -165,6 +166,7 @@ public sealed partial class MusicPlayerWindow : Window
         Closed += (_, _) =>
         {
             CloseSides();
+            RemoveMaximizeBlock();
             _timer.Stop();
             _convertCts?.Cancel();
             try
