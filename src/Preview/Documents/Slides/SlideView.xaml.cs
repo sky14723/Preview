@@ -19,14 +19,39 @@ public sealed partial class SlideView : UserControl
 {
     public static bool CanOpen(string path) =>
         Path.GetExtension(path).ToLowerInvariant() is ".pptx" or ".pptm" or ".ppsx" or ".potx"
-        || Paged.DocxReader.CanOpen(path) || Paged.HwpxReader.CanOpen(path);
+        || Paged.DocxReader.CanOpen(path) || Paged.HwpxReader.CanOpen(path) || Paged.HtmlReader.CanOpen(path);
 
     private static bool IsSlides(string path) => Path.GetExtension(path).ToLowerInvariant() is ".pptx" or ".pptm" or ".ppsx" or ".potx";
+
+    /// <summary>Set while opening an HTML page that builds itself with scripts.</summary>
+    [ThreadStatic]
+    private static bool t_scriptPage;
+
+    private static IPagedSource OpenHtml(string path)
+    {
+        var text = Text.TextLoader.LoadAsync(path).GetAwaiter().GetResult();
+        var result = Paged.HtmlReader.Read(path, text.Text);
+        t_scriptPage = result.IsScriptPage;
+        var pages = Paged.Paginator.Paginate(result.Flow, CanvasDevice.GetSharedDevice());
+        return new Paged.PagedDocument(result.Flow, pages, key =>
+        {
+            if (result.InlineImages.TryGetValue(key, out var data)) return data;
+            try
+            {
+                return File.Exists(key) ? File.ReadAllBytes(key) : null;
+            }
+            catch (IOException)
+            {
+                return null;
+            }
+        }, null);
+    }
 
     /// <summary>Slides are read as-is; Word and Hangul documents are laid out into pages first.</summary>
     private static IPagedSource OpenSource(string path)
     {
         if (IsSlides(path)) return PptxDocument.Open(path);
+        if (Paged.HtmlReader.CanOpen(path)) return OpenHtml(path);
 
         var (flow, zip) = Paged.DocxReader.CanOpen(path) ? Paged.DocxReader.Read(path) : Paged.HwpxReader.Read(path);
         try
@@ -89,11 +114,14 @@ public sealed partial class SlideView : UserControl
             : "앱에서 직접 쪽을 나눈 화면 · 쪽 나눔과 모양이 원본과 조금 다를 수 있어요";
 
         IPagedSource doc;
+        bool scriptPage = false;
         try
         {
             doc = await Task.Run(() =>
             {
+                t_scriptPage = false;
                 IPagedSource d = OpenSource(path);
+                scriptPage = t_scriptPage;
                 if (d.SlideCount > 0) d.GetSlide(0);
                 return d;
             });
@@ -114,6 +142,13 @@ public sealed partial class SlideView : UserControl
         _doc = doc;
         _images = new SlideImageCache(doc);
         Message.Text = doc.SlideCount == 0 ? "슬라이드가 없어요." : string.Empty;
+        bool html = Paged.HtmlReader.CanOpen(path);
+        CodeButton.Visibility = BrowserButton.Visibility = html ? Visibility.Visible : Visibility.Collapsed;
+        WindowsPreviewButton.Visibility = html ? Visibility.Collapsed : Visibility.Visible;
+        if (scriptPage)
+        {
+            Message.Text = "이 페이지는 스크립트(JavaScript)로 내용을 만드는 페이지라 여기서는 제대로 보이지 않아요.\n툴바의 \"기본 브라우저로 열기\"로 열어 보세요.";
+        }
 
         double thumbHeight = Math.Round(ThumbWidth * doc.Height / Math.Max(1, doc.Width));
         _thumbs = new ObservableCollection<PdfThumbItem>(Enumerable.Range(0, doc.SlideCount).Select(i => new PdfThumbItem(i, ThumbWidth, thumbHeight)));
@@ -210,6 +245,19 @@ public sealed partial class SlideView : UserControl
     private void Next_Click(object sender, RoutedEventArgs e) => _ = GoToAsync(_index + 1);
 
     private void Back_Click(object sender, RoutedEventArgs e) => BackRequested?.Invoke(this, EventArgs.Empty);
+
+    /// <summary>The user wants to see the HTML source in the text viewer.</summary>
+    public event EventHandler<string>? CodeViewRequested;
+
+    private void Code_Click(object sender, RoutedEventArgs e)
+    {
+        if (_path is { } path) CodeViewRequested?.Invoke(this, path);
+    }
+
+    private void Browser_Click(object sender, RoutedEventArgs e)
+    {
+        if (_path is { } path) Shell.DefaultBrowser.Open(path);
+    }
 
     private void WindowsPreview_Click(object sender, RoutedEventArgs e)
     {

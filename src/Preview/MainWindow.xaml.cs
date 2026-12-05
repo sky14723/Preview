@@ -80,6 +80,11 @@ public sealed partial class MainWindow : Window
         // Like the file list, files opened from an archive get their own window.
         ArchiveViewer.ImagesRequested += (_, request) => OpenInNewWindow(request.Files[request.Index]);
         ArchiveViewer.FileRequested += (_, temp) => OpenInNewWindow(temp);
+        SlideViewer.CodeViewRequested += (_, p) =>
+        {
+            ShowPanel(TextViewer);
+            _ = TextViewer.OpenAsync(p);
+        };
         SlideViewer.WindowsPreviewRequested += async (_, path) =>
         {
             ShowPanel(DocViewer);
@@ -337,6 +342,13 @@ public sealed partial class MainWindow : Window
                 ShowPanel(PdfViewer);
                 Title = $"{Path.GetFileName(path)} - {AppName}";
                 await PdfViewer.OpenAsync(path);
+                return;
+            case FileKind.Text when Documents.Paged.HtmlReader.CanOpen(path):
+                ShowPanel(SlideViewer);
+                Title = $"{Path.GetFileName(path)} - {AppName}";
+                if (await SlideViewer.OpenAsync(path)) return;
+                ShowPanel(TextViewer);
+                await TextViewer.OpenAsync(path);
                 return;
             case FileKind.Text:
                 ShowPanel(TextViewer);

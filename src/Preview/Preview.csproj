@@ -40,6 +40,7 @@
     <PackageReference Include="Microsoft.WindowsAppSDK.Foundation" Version="2.7.0" />
     <PackageReference Include="Microsoft.Graphics.Win2D" Version="1.4.0" />
     <PackageReference Include="SharpCompress" Version="1.0.0" />
+    <PackageReference Include="HtmlAgilityPack" Version="1.13.1" />
     <!-- PDFium (PDF engine used by Chrome), prebuilt by bblanchon/pdfium-binaries -->
     <PackageReference Include="bblanchon.PDFium.Win32" Version="160.0.8193" />
   </ItemGroup>

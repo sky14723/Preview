@@ -55,7 +55,17 @@
                     <FontIcon Glyph="&#xE8FD;" />
                 </AppBarToggleButton.Icon>
             </AppBarToggleButton>
-            <AppBarButton Click="WindowsPreview_Click" Label="Windows 미리보기로 보기" ToolTipService.ToolTip="Office·한컴이 설치한 Windows 미리보기로 보기 (원본과 더 비슷해요)">
+            <AppBarButton x:Name="CodeButton" Click="Code_Click" Label="코드 보기" ToolTipService.ToolTip="HTML 코드를 글자로 보기" Visibility="Collapsed">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE943;" />
+                </AppBarButton.Icon>
+            </AppBarButton>
+            <AppBarButton x:Name="BrowserButton" Click="Browser_Click" Label="기본 브라우저로 열기" ToolTipService.ToolTip="스크립트까지 실행되는 기본 웹 브라우저로 열기" Visibility="Collapsed">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE774;" />
+                </AppBarButton.Icon>
+            </AppBarButton>
+            <AppBarButton x:Name="WindowsPreviewButton" Click="WindowsPreview_Click" Label="Windows 미리보기로 보기" ToolTipService.ToolTip="Office·한컴이 설치한 Windows 미리보기로 보기 (원본과 더 비슷해요)">
                 <AppBarButton.Icon>
                     <FontIcon Glyph="&#xE8A1;" />
                 </AppBarButton.Icon>
