@@ -21,7 +21,75 @@ internal static unsafe partial class ErrorDialog
     private const int TDF_EXPAND_FOOTER_AREA = 0x0040;
     private const int TDF_POSITION_RELATIVE_TO_WINDOW = 0x1000;
     private const int TDN_CREATED = 0;
+    private const int TDN_BUTTON_CLICKED = 2;
     private const int TDN_HYPERLINK_CLICKED = 3;
+    private const int OpenLogId = 900;
+
+    /// <summary>Log shown by the dialog currently open on this thread (the callback reads it).</summary>
+    [ThreadStatic]
+    private static string? t_logPath;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct OPENASINFO
+    {
+        public char* pcszFile;
+        public char* pcszClass;
+        public int oaifInFlags;
+    }
+
+    [LibraryImport("shell32.dll")]
+    private static partial int SHOpenWithDialog(nint hwnd, OPENASINFO* info);
+
+    [LibraryImport("shlwapi.dll", EntryPoint = "AssocQueryStringW", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial int AssocQueryString(uint flags, int str, string pszAssoc, string? pszExtra, char* pszOut, ref uint pcchOut);
+
+    /// <summary>
+    /// Opens a text file (the error log) in the user's text app, e.g. Notepad. If that app is Preview
+    /// itself, or nothing is set, Windows' "open with" picker comes up instead.
+    /// </summary>
+    public static void OpenTextFile(string path, nint owner = 0)
+    {
+        if (!File.Exists(path)) return;
+        try
+        {
+            string? exe = DefaultApp(Path.GetExtension(path));
+            bool isPreview = exe is not null && (string.Equals(Path.GetFileName(exe), "Preview.exe", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(exe, Environment.ProcessPath, StringComparison.OrdinalIgnoreCase));
+            if (exe is not null && !isPreview)
+            {
+                Process.Start(new ProcessStartInfo(path) { UseShellExecute = true })?.Dispose();
+                return;
+            }
+
+            fixed (char* file = path)
+            {
+                var info = new OPENASINFO { pcszFile = file, oaifInFlags = 0x1 | 0x4 }; // OAIF_ALLOW_REGISTRATION | OAIF_EXEC
+                if (SHOpenWithDialog(owner, &info) >= 0) return;
+            }
+        }
+        catch
+        {
+        }
+
+        try
+        {
+            Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "notepad.exe"), $"\"{path}\"") { UseShellExecute = false })?.Dispose();
+        }
+        catch
+        {
+        }
+    }
+
+    private static string? DefaultApp(string extension)
+    {
+        char* buffer = stackalloc char[1024];
+        uint length = 1024;
+        // ASSOCF_NOTRUNCATE | ASSOCF_INIT_IGNOREUNKNOWN, ASSOCSTR_EXECUTABLE
+        int hr = AssocQueryString(0x20 | 0x400, 2, extension, "open", buffer, ref length);
+        if (hr < 0 || length == 0) return null;
+        string exe = new(buffer);
+        return exe.Length > 0 ? exe : null;
+    }
 
     [StructLayout(LayoutKind.Sequential, Pack = 1)]
     private struct TASKDIALOG_BUTTON
@@ -107,7 +175,7 @@ internal static unsafe partial class ErrorDialog
         // Command links put an optional note on a second line.
         var labels = choices.Select(c => c.Note is null ? c.Text : $"{c.Text}\n{c.Note}").ToArray();
         bool links = choices.Any(c => c.Note is not null);
-        string? footer = logPath is null ? null : $"<a href=\"{logPath}\">오류 기록 열기</a>  ·  {logPath}";
+        string? footer = logPath is null ? null : $"기록 파일: <a href=\"{logPath}\">{logPath}</a>";
 
         var handles = new List<GCHandle>();
         char* Pin(string? s)
@@ -120,11 +188,17 @@ internal static unsafe partial class ErrorDialog
 
         try
         {
-            var buttons = stackalloc TASKDIALOG_BUTTON[Math.Max(1, choices.Count)];
+            bool hasLog = logPath is not null && File.Exists(logPath);
+            int count = choices.Count + (hasLog ? 1 : 0);
+            var buttons = stackalloc TASKDIALOG_BUTTON[Math.Max(1, count)];
             for (int i = 0; i < choices.Count; i++)
             {
                 buttons[i] = new TASKDIALOG_BUTTON { nButtonID = choices[i].Id, pszButtonText = Pin(labels[i]) };
             }
+
+            // "오류 기록 보기" opens the log in Notepad (or the picker) and leaves this window open.
+            if (hasLog) buttons[choices.Count] = new TASKDIALOG_BUTTON { nButtonID = OpenLogId, pszButtonText = Pin(links ? "오류 기록 보기\n메모장 같은 텍스트 앱으로 열어요" : "오류 기록 보기") };
+            t_logPath = hasLog ? logPath : null;
 
             var config = new TASKDIALOGCONFIG
             {
@@ -136,8 +210,8 @@ internal static unsafe partial class ErrorDialog
                 pszMainIcon = kind switch { Kind.Error => 0xFFFE, Kind.Warning => 0xFFFF, _ => 0xFFFD },
                 pszMainInstruction = Pin(instruction),
                 pszContent = Pin(content),
-                cButtons = (uint)choices.Count,
-                pButtons = choices.Count > 0 ? buttons : null,
+                cButtons = (uint)count,
+                pButtons = count > 0 ? buttons : null,
                 nDefaultButton = choices.Count > 0 ? choices[0].Id : 0,
                 pszExpandedInformation = Pin(string.IsNullOrWhiteSpace(details) ? null : details),
                 pszExpandedControlText = Pin("자세히 숨기기"),
@@ -156,6 +230,7 @@ internal static unsafe partial class ErrorDialog
         }
         finally
         {
+            t_logPath = null;
             foreach (var h in handles) h.Free();
         }
     }
@@ -172,9 +247,11 @@ internal static unsafe partial class ErrorDialog
                     SetWindowPos(hwnd, -1, 0, 0, 0, 0, 0x0001 | 0x0002);
                     SetForegroundWindow(hwnd);
                     break;
+                case TDN_BUTTON_CLICKED when wParam == OpenLogId:
+                    if (t_logPath is { } log) OpenTextFile(log, hwnd);
+                    return 1; // S_FALSE: keep the dialog open
                 case TDN_HYPERLINK_CLICKED when lParam != 0:
-                    string? target = new string((char*)lParam);
-                    if (File.Exists(target)) Process.Start(new ProcessStartInfo(target) { UseShellExecute = true })?.Dispose();
+                    OpenTextFile(new string((char*)lParam), hwnd);
                     break;
             }
         }
