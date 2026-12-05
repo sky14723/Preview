@@ -27,11 +27,32 @@
         </Grid.RowDefinitions>
 
         <!-- Windows 11 style title bar: app icon and file name, drawn by the app over Mica. -->
-        <TitleBar
+        <Grid
             x:Name="AppTitleBar"
             Grid.Row="0"
-            IsBackButtonVisible="False"
-            IsPaneToggleButtonVisible="False" />
+            Height="40"
+            Background="Transparent">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="TitleLeftInset" Width="0" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition x:Name="TitleRightInset" Width="140" />
+            </Grid.ColumnDefinitions>
+            <Image
+                x:Name="TitleIcon"
+                Grid.Column="1"
+                Width="16"
+                Height="16"
+                Margin="14,0,10,0"
+                VerticalAlignment="Center" />
+            <TextBlock
+                x:Name="TitleText"
+                Grid.Column="2"
+                VerticalAlignment="Center"
+                FontSize="12"
+                TextTrimming="CharacterEllipsis"
+                TextWrapping="NoWrap" />
+        </Grid>
 
         <browser:FileBrowserView x:Name="Browser" Grid.Row="1" Visibility="Collapsed" />
 

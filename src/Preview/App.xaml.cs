@@ -78,6 +78,24 @@ public partial class App : Application
 
         bool viewerProcess = commandLine.Length > 2 && commandLine[1] == ViewerArgument;
 
+        // Songs play in the music player window. If one is already running, hand the song to it.
+        string? song = viewerProcess
+            ? (commandLine.Length > 3 && commandLine[3] == EditArgument ? null : commandLine[2])
+            : commandLine.Length > 1 ? commandLine[1] : null;
+        if (song is not null && Music.MusicPlayerWindow.IsAudio(song) && File.Exists(song))
+        {
+            if (Music.MusicPipe.TrySend(song))
+            {
+                Exit();
+                return;
+            }
+
+            CrashMonitor.Start(commandLine.Skip(1).ToArray());
+            Watchdog.EnsureRunning();
+            Music.MusicPlayerWindow.Open(song);
+            return;
+        }
+
         // Viewer windows started from the list don't repeat the "last run crashed" notice:
         // the watchdog already reported it, and the list window owns that message.
         var previousCrash = CrashMonitor.Start(commandLine.Skip(1).ToArray());
