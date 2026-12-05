@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -19,7 +18,24 @@ public static class UpdateService
     private const string SettingsKey = @"Software\Preview\Update";
     private const string UpdaterName = "PreviewUpdater.exe";
 
-    public static Version Current { get; } = Normalize(typeof(UpdateService).Assembly.GetName().Version ?? new Version(0, 0, 0));
+    public static Version Current { get; } = ReadVersion();
+
+    private static Version ReadVersion()
+    {
+        try
+        {
+            if (Environment.ProcessPath is { } exe && System.Diagnostics.FileVersionInfo.GetVersionInfo(exe) is { } info
+                && Version.TryParse($"{info.FileMajorPart}.{info.FileMinorPart}.{info.FileBuildPart}", out var v) && v > new Version(0, 0, 0))
+            {
+                return v;
+            }
+        }
+        catch
+        {
+        }
+
+        return new Version(0, 0, 0);
+    }
 
     public static string CurrentText => Current.ToString(3);
 

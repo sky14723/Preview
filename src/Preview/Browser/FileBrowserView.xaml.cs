@@ -25,12 +25,38 @@ public sealed partial class FileBrowserView : UserControl
 
     public FileBrowserView()
     {
-        InitializeComponent();
+        try
+        {
+            InitializeComponent();
+        }
+        catch (Exception ex)
+        {
+            // The window only reports "cannot create FileBrowserView"; keep the real reason (with line number).
+            CrashLog.Write(ex);
+            throw;
+        }
+
         BuildRoots();
         FolderTree.ItemsSource = _roots;
         UpdateNavButtons();
-        InitializeViews();
-        UpdateMenuItem.Text = $"업데이트 확인 (현재 {Update.UpdateService.CurrentText})";
+        try
+        {
+            InitializeViews();
+        }
+        catch (Exception ex)
+        {
+            // Never lose the whole file list over a view setting.
+            CrashLog.Write(ex);
+        }
+
+        try
+        {
+            UpdateMenuItem.Text = $"업데이트 확인 (현재 {Update.UpdateService.CurrentText})";
+        }
+        catch (Exception ex)
+        {
+            CrashLog.Write(ex);
+        }
     }
 
     /// <summary>Raised when the user opens a file this app can show (e.g. an image).</summary>

@@ -334,9 +334,9 @@
             <Canvas x:Name="SelectionOverlay" Grid.Column="1" IsHitTestVisible="False">
                 <Rectangle
                     x:Name="SelectionRect"
-                    Fill="{ThemeResource AccentFillColorSelectedTextBackgroundBrush}"
-                    Opacity="0.25"
-                    Stroke="{ThemeResource AccentFillColorDefaultBrush}"
+                    Fill="{ThemeResource SystemControlHighlightAccentBrush}"
+                    Opacity="0.3"
+                    Stroke="{ThemeResource SystemControlHighlightAccentBrush}"
                     StrokeThickness="1"
                     Visibility="Collapsed" />
             </Canvas>
