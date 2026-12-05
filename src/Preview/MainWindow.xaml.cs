@@ -27,15 +27,30 @@ public sealed partial class MainWindow : Window
     private int _loadToken;
     private bool _syncingSelection;
 
-    public MainWindow()
+    private readonly bool _viewerWindow;
+
+    /// <param name="viewerWindow">
+    /// True for a window opened from the file list: it only shows that file, and Esc / the back button close it.
+    /// </param>
+    public MainWindow(bool viewerWindow = false)
     {
         InitializeComponent();
+        _viewerWindow = viewerWindow;
         Title = AppName;
-        AppWindow.Resize(new Windows.Graphics.SizeInt32(1280, 860));
+        AppWindow.Resize(viewerWindow ? new Windows.Graphics.SizeInt32(1200, 820) : new Windows.Graphics.SizeInt32(1280, 860));
+
+        if (viewerWindow)
+        {
+            BackGlyph.Glyph = "\uE711";
+            BackButton.Label = "닫기";
+            ToolTipService.SetToolTip(BackButton, "닫기 (Esc)");
+            PdfViewer.UseCloseButton();
+            TextViewer.UseCloseButton();
+        }
 
         ThumbList.ItemsSource = _thumbs;
         Viewer.ZoomChanged += (_, _) => UpdateStatus();
-        Browser.FileOpenRequested += (_, path) => _ = OpenPathAsync(path);
+        Browser.FileOpenRequested += (_, path) => OpenInNewWindow(path);
         PdfViewer.BackRequested += (_, _) => BackToBrowserFrom(PdfViewer.FilePath);
         TextViewer.BackRequested += (_, _) => BackToBrowserFrom(TextViewer.FilePath);
         Closed += (_, _) => _cache.Clear();
@@ -77,8 +92,25 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private void BackToBrowserFrom(string? file) =>
+    private void BackToBrowserFrom(string? file)
+    {
+        if (_viewerWindow)
+        {
+            Close();
+            return;
+        }
+
         ShowBrowser(file is null ? null : Path.GetDirectoryName(file), file);
+    }
+
+    /// <summary>Files opened from the list get their own window, so the list stays where it was.</summary>
+    private static void OpenInNewWindow(string path)
+    {
+        var window = new MainWindow(viewerWindow: true);
+        App.Track(window);
+        window.Activate();
+        _ = window.OpenPathAsync(path);
+    }
 
     /// <summary>A file opens in the viewer; a folder opens in the browser.</summary>
     public async Task OpenPathAsync(string path)
@@ -339,7 +371,16 @@ public sealed partial class MainWindow : Window
             deferral.Complete();
         }
 
-        if (!string.IsNullOrEmpty(path)) await OpenPathAsync(path);
+        if (string.IsNullOrEmpty(path)) return;
+
+        // Dropping a file on the list opens it in its own window, like double-clicking it.
+        if (!_viewerWindow && Browser.Visibility == Visibility.Visible && File.Exists(path))
+        {
+            OpenInNewWindow(path);
+            return;
+        }
+
+        await OpenPathAsync(path);
     }
 
     // ---- Keyboard ---------------------------------------------------------
@@ -437,11 +478,7 @@ public sealed partial class MainWindow : Window
 
     // ---- Toolbar ----------------------------------------------------------
 
-    private void BackToBrowser()
-    {
-        string? current = _nav.Current;
-        ShowBrowser(current is null ? null : Path.GetDirectoryName(current), current);
-    }
+    private void BackToBrowser() => BackToBrowserFrom(_nav.Current);
 
     private void BackToBrowser_Click(object sender, RoutedEventArgs e) => BackToBrowser();
 

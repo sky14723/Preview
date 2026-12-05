@@ -39,9 +39,9 @@
             DefaultLabelPosition="Collapsed"
             IsDynamicOverflowEnabled="False"
             OverflowButtonVisibility="Collapsed">
-            <AppBarButton Click="BackToBrowser_Click" Label="목록으로" ToolTipService.ToolTip="목록으로 (Esc)">
+            <AppBarButton x:Name="BackButton" Click="BackToBrowser_Click" Label="목록으로" ToolTipService.ToolTip="목록으로 (Esc)">
                 <AppBarButton.Icon>
-                    <FontIcon Glyph="&#xE72B;" />
+                    <FontIcon x:Name="BackGlyph" Glyph="&#xE72B;" />
                 </AppBarButton.Icon>
             </AppBarButton>
             <AppBarSeparator />

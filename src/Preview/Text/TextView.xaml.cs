@@ -19,6 +19,14 @@ public sealed partial class TextView : UserControl
 
     public event EventHandler? BackRequested;
 
+    /// <summary>In a separate viewer window the back button closes the window instead.</summary>
+    public void UseCloseButton()
+    {
+        BackGlyph.Glyph = "\uE711";
+        BackButton.Label = "닫기";
+        ToolTipService.SetToolTip(BackButton, "닫기 (Esc)");
+    }
+
     public string? FilePath => _path;
 
     public async Task OpenAsync(string path)

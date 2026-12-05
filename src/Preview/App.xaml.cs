@@ -4,7 +4,15 @@ namespace Preview;
 
 public partial class App : Application
 {
+    private static readonly List<Window> s_windows = [];
     private MainWindow? _window;
+
+    /// <summary>Keeps extra windows alive until they close. The app exits when the last window closes.</summary>
+    public static void Track(Window window)
+    {
+        s_windows.Add(window);
+        window.Closed += (_, _) => s_windows.Remove(window);
+    }
 
     public App()
     {
