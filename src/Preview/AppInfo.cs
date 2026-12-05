@@ -24,5 +24,8 @@ internal static class AppInfo
     }
 
     /// <summary>Full path of the window icon shipped next to the exe.</summary>
-    public static string IconPath => System.IO.Path.Combine(System.AppContext.BaseDirectory, "Assets", "Preview.ico");
+    public static string IconPath => Icon("Preview");
+
+    /// <summary>Preview (file list), Viewer (image/document/media windows) or Archive (archive list).</summary>
+    public static string Icon(string name) => System.IO.Path.Combine(System.AppContext.BaseDirectory, "Assets", name + ".ico");
 }

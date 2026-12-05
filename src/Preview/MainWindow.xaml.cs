@@ -150,7 +150,20 @@ public sealed partial class MainWindow : Window
             _cache.Clear();
         }
 
+        SetWindowIcon(ReferenceEquals(panel, Browser) ? "Preview" : ReferenceEquals(panel, ArchiveViewer) ? "Archive" : "Viewer");
         FocusVisiblePanel();
+    }
+
+    private string? _iconName;
+
+    /// <summary>Each kind of screen has its own dinosaur in the title bar and taskbar.</summary>
+    private void SetWindowIcon(string name)
+    {
+        if (_iconName == name) return;
+        string path = AppInfo.Icon(name);
+        if (!File.Exists(path)) return;
+        AppWindow.SetIcon(path);
+        _iconName = name;
     }
 
     /// <summary>Puts keyboard focus inside the screen that is showing, once layout has run.</summary>
