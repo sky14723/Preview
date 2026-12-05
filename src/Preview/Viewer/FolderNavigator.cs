@@ -9,6 +9,7 @@ public sealed class FolderNavigator
         ".png", ".gif", ".bmp", ".dib",
         ".tif", ".tiff", ".webp", ".ico",
         ".jxr", ".wdp", ".heic", ".heif", ".avif",
+        .. RawPreview.Extensions,
     ];
 
     private static readonly HashSet<string> s_extensions = new(Extensions, StringComparer.OrdinalIgnoreCase);

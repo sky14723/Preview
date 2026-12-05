@@ -22,7 +22,13 @@ public partial class App : Application
             CrashLog.Write(e.Exception);
             e.Handled = CrashLog.ShowAndContinue(e.Exception);
         };
-        AppDomain.CurrentDomain.UnhandledException += (_, e) => CrashLog.Write(e.ExceptionObject as Exception);
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+        {
+            var ex = e.ExceptionObject as Exception;
+            CrashLog.Write(ex);
+            CrashMonitor.NoteFatal(ex?.GetType().Name + ": " + ex?.Message);
+            if (e.IsTerminating) CrashLog.ShowFatal(ex);
+        };
         TaskScheduler.UnobservedTaskException += (_, e) =>
         {
             CrashLog.Write(e.Exception);
@@ -32,6 +38,7 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
+        var previousCrash = CrashMonitor.Start();
         _window = new MainWindow();
 
         // "Preview.exe <file>" is how Windows starts us for a file association:
@@ -47,6 +54,7 @@ public partial class App : Application
         }
 
         _window.Activate();
+        if (previousCrash is not null) _window.ShowPreviousCrash(previousCrash);
 
         // Keep "Open with" pointing at this copy if the app folder was moved.
         _ = Task.Run(Shell.FileAssociation.RefreshIfRegistered);

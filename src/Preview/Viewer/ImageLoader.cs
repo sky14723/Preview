@@ -1,6 +1,7 @@
 using Microsoft.Graphics.Canvas;
 using Windows.Graphics.Imaging;
 using Windows.Storage;
+using System.Runtime.InteropServices.WindowsRuntime;
 using Windows.Storage.Streams;
 
 namespace Preview.Viewer;
@@ -21,6 +22,9 @@ public sealed class LoadedImage : IDisposable
 
     public uint FrameCount { get; init; }
 
+    /// <summary>True for a camera RAW shown through the JPEG the camera embedded in it.</summary>
+    public bool FromEmbeddedPreview { get; init; }
+
     public void Dispose() => Bitmap.Dispose();
 }
 
@@ -31,13 +35,46 @@ public static class ImageLoader
     {
         long fileSize = new FileInfo(path).Length;
 
-        using IRandomAccessStream stream = await FileRandomAccessStream.OpenAsync(path, FileAccessMode.Read);
-        BitmapDecoder decoder = await BitmapDecoder.CreateAsync(stream);
+        IRandomAccessStream stream = await FileRandomAccessStream.OpenAsync(path, FileAccessMode.Read);
+        BitmapDecoder decoder;
+        bool embedded = false;
+        int rawOrientation = 1;
+        try
+        {
+            decoder = await BitmapDecoder.CreateAsync(stream);
+        }
+        catch (Exception) when (RawPreview.IsRaw(path))
+        {
+            // No RAW codec installed (Store: "Raw Image Extension"): use the camera's embedded JPEG.
+            stream.Dispose();
+            byte[] data = await File.ReadAllBytesAsync(path);
+            byte[] jpeg = RawPreview.ExtractJpeg(data) ?? throw new NotSupportedException(
+                "이 RAW 파일을 열 수 없어요. Microsoft Store의 \"Raw Image Extension\"(무료)을 설치하면 볼 수 있어요.");
+            rawOrientation = RawPreview.ReadOrientation(data);
+            var memory = new InMemoryRandomAccessStream();
+            await memory.WriteAsync(jpeg.AsBuffer());
+            memory.Seek(0);
+            stream = memory;
+            decoder = await BitmapDecoder.CreateAsync(stream);
+            embedded = true;
+        }
 
+        using var streamScope = stream;
         uint width = decoder.OrientedPixelWidth;
         uint height = decoder.OrientedPixelHeight;
 
         var transform = new BitmapTransform();
+        if (embedded && rawOrientation is 3 or 6 or 8)
+        {
+            // The embedded JPEG usually has no orientation of its own; apply the RAW's.
+            transform.Rotation = rawOrientation switch
+            {
+                3 => BitmapRotation.Clockwise180Degrees,
+                6 => BitmapRotation.Clockwise90Degrees,
+                _ => BitmapRotation.Clockwise270Degrees,
+            };
+            if (rawOrientation is 6 or 8) (width, height) = (decoder.PixelHeight, decoder.PixelWidth);
+        }
         bool downscaled = false;
         int maxSize = device.MaximumBitmapSizeInPixels;
         if (width > maxSize || height > maxSize)
@@ -74,6 +111,7 @@ public static class ImageLoader
                 FileSize = fileSize,
                 Downscaled = downscaled,
                 FrameCount = decoder.FrameCount,
+                FromEmbeddedPreview = embedded,
             };
         }
     }

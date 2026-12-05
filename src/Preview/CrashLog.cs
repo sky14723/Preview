@@ -26,12 +26,24 @@ internal static partial class CrashLog
     {
         try
         {
-            MessageBox(0, $"예상하지 못한 오류가 났어요. 앱은 계속 쓸 수 있어요.\n\n{ex.Message}\n\n기록: {FilePath}", AppInfo.DisplayName, 0x30);
+            MessageBox(0, $"오류가 발생했어요. 앱은 계속 쓸 수 있지만, 하던 작업을 저장해 두는 게 좋아요.\n\n{ex.Message}\n\n기록: {FilePath}", AppInfo.DisplayName, 0x30);
             return true;
         }
         catch (Exception)
         {
             return false;
+        }
+    }
+
+    /// <summary>Last words before the process ends: the app can't continue after this.</summary>
+    public static void ShowFatal(Exception? ex)
+    {
+        try
+        {
+            MessageBox(0, $"오류가 발생해서 앱을 닫아야 해요.\n\n{ex?.Message}\n\n기록: {FilePath}", AppInfo.DisplayName, 0x10);
+        }
+        catch (Exception)
+        {
         }
     }
 

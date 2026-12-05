@@ -188,6 +188,56 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    /// <summary>Tells the user the last run ended unexpectedly, with what we know about why.</summary>
+    internal void ShowPreviousCrash(CrashMonitor.PreviousCrash crash)
+    {
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, async () =>
+        {
+            // Wait for the window's content to be ready to host a dialog.
+            for (int i = 0; i < 50 && Root.XamlRoot is null; i++) await Task.Delay(50);
+            if (Root.XamlRoot is null) return;
+
+            string details = crash.LogExcerpt ?? crash.Reason ?? "남은 기록이 없어요. Windows가 앱을 강제로 끝냈거나 시스템 수준 오류였을 수 있어요.";
+            var text = new TextBlock
+            {
+                Text = $"{crash.StartedAt:M월 d일 HH:mm}에 시작한 {AppName}이(가) 오류로 갑자기 닫혔어요.\n문제가 계속되면 아래 내용을 알려주세요.",
+                TextWrapping = TextWrapping.Wrap,
+            };
+            var box = new TextBox
+            {
+                Text = details,
+                IsReadOnly = true,
+                TextWrapping = TextWrapping.Wrap,
+                AcceptsReturn = true,
+                FontFamily = new Microsoft.UI.Xaml.Media.FontFamily("Cascadia Mono, Consolas, Malgun Gothic"),
+                FontSize = 12,
+                MaxHeight = 240,
+            };
+            ScrollViewer.SetVerticalScrollBarVisibility(box, ScrollBarVisibility.Auto);
+            var dialog = new ContentDialog
+            {
+                XamlRoot = Root.XamlRoot,
+                Title = "지난번에 앱이 비정상 종료됐어요",
+                Content = new StackPanel { Spacing = 12, Children = { text, box } },
+                PrimaryButtonText = "기록 폴더 열기",
+                SecondaryButtonText = "내용 복사",
+                CloseButtonText = "확인",
+                DefaultButton = ContentDialogButton.Close,
+            };
+            var result = await dialog.ShowAsync();
+            if (result == ContentDialogResult.Primary)
+            {
+                await Windows.System.Launcher.LaunchFolderPathAsync(Path.GetDirectoryName(CrashLog.FilePath)!);
+            }
+            else if (result == ContentDialogResult.Secondary)
+            {
+                var package = new Windows.ApplicationModel.DataTransfer.DataPackage();
+                package.SetText(details);
+                Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(package);
+            }
+        });
+    }
+
     public void BringToFront()
     {
         nint hwnd = Microsoft.UI.Win32Interop.GetWindowFromWindowId(AppWindow.Id);
@@ -364,7 +414,7 @@ public sealed partial class MainWindow : Window
         StatusIndex.Text = $"{_nav.Index + 1} / {_nav.Files.Count}";
         if (_current is { } image)
         {
-            StatusDimensions.Text = $"{image.PixelWidth} × {image.PixelHeight}" + (image.Downscaled ? " (축소 표시)" : string.Empty);
+            StatusDimensions.Text = $"{image.PixelWidth} × {image.PixelHeight}" + (image.Downscaled ? " (축소 표시)" : string.Empty) + (image.FromEmbeddedPreview ? " · RAW 내장 미리보기" : string.Empty);
             StatusBytes.Text = FormatBytes(image.FileSize);
             StatusZoom.Text = $"{Viewer.Zoom * 100:0}%";
         }
