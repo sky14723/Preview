@@ -127,7 +127,7 @@ public static class DocxReader
         public FlowDocument Build()
         {
             var body = Load("word/document.xml")?.Element(W + "body") ?? throw new InvalidDataException("document.xml이 없어요.");
-            if (body.Element(W + "sectPr") ?? body.Descendants(W + "sectPr").FirstOrDefault() is { } sect) ReadSection(sect);
+            if ((body.Element(W + "sectPr") ?? body.Descendants(W + "sectPr").FirstOrDefault()) is { } sect) ReadSection(sect);
             ReadBlocks(body, _doc.Blocks, inTable: false);
             return _doc;
         }

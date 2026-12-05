@@ -57,7 +57,7 @@ public sealed class FlowTable : FlowBlock
 
 public sealed class FlowRow
 {
-    public double MinHeight { get; init; }
+    public double MinHeight { get; set; }
 
     public List<FlowCell> Cells { get; } = [];
 }
