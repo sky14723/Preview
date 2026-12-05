@@ -36,7 +36,8 @@ public sealed partial class MusicPlayerWindow : Window
     private static MusicPlayerWindow? s_current;
 
     private readonly ObservableCollection<MusicTrack> _tracks = [];
-    private readonly MediaPlayer _player = new();
+    // Created before InitializeComponent: the volume slider's first ValueChanged already uses it.
+    private readonly AudioEngine _player = new(Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread());
     private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _timer;
     private readonly List<int> _history = [];
     private readonly Random _random = new();
@@ -138,30 +139,13 @@ public sealed partial class MusicPlayerWindow : Window
         _tracks.CollectionChanged += (_, _) => UpdateListHeader();
         UpdateListHeader();
 
-        _player.AudioCategory = MediaPlayerAudioCategory.Media;
-        _player.AutoPlay = true;
-        _player.MediaOpened += (_, _) => DispatcherQueue.TryEnqueue(OnMediaOpened);
-        _player.MediaEnded += (_, _) => DispatcherQueue.TryEnqueue(OnMediaEnded);
-        _player.MediaFailed += (_, args) => DispatcherQueue.TryEnqueue(() => OnMediaFailed(args.ErrorMessage));
-        _player.PlaybackSession.PlaybackStateChanged += (s, _) =>
-        {
-            bool playing = s.PlaybackState == MediaPlaybackState.Playing;
-            DispatcherQueue.TryEnqueue(() => PlayGlyph.Glyph = playing ? "" : "");
-        };
-
-        // Media keys, the volume flyout and the lock screen go through the system media controls.
-        _player.CommandManager.NextBehavior.EnablingRule = MediaCommandEnablingRule.Always;
-        _player.CommandManager.PreviousBehavior.EnablingRule = MediaCommandEnablingRule.Always;
-        _player.CommandManager.NextReceived += (_, args) =>
-        {
-            args.Handled = true;
-            DispatcherQueue.TryEnqueue(() => Next(manual: true));
-        };
-        _player.CommandManager.PreviousReceived += (_, args) =>
-        {
-            args.Handled = true;
-            DispatcherQueue.TryEnqueue(Previous);
-        };
+        // AudioGraph playback with the equalizer; media keys and the lock screen go through the engine too.
+        _player.Opened += OnMediaOpened;
+        _player.Ended += OnMediaEnded;
+        _player.Failed += OnMediaFailed;
+        _player.PlayingChanged += playing => PlayGlyph.Glyph = playing ? "" : "";
+        _player.NextPressed += () => Next(manual: true);
+        _player.PreviousPressed += Previous;
 
         LoadSettings();
         AppWindow.Closing += AppWindow_Closing;
@@ -178,7 +162,6 @@ public sealed partial class MusicPlayerWindow : Window
             _convertCts?.Cancel();
             try
             {
-                _player.Pause();
                 _player.Dispose();
             }
             catch
@@ -319,7 +302,7 @@ public sealed partial class MusicPlayerWindow : Window
 
         if (_tracks.Count == before) return;
         _ = LoadListTagsAsync();
-        if (_currentTrack is null || _player.PlaybackSession.PlaybackState != MediaPlaybackState.Playing) PlayIndex(before);
+        if (_currentTrack is null || !_player.IsPlaying) PlayIndex(before);
     }
 
     private void UpdateListHeader()
@@ -379,27 +362,8 @@ public sealed partial class MusicPlayerWindow : Window
 
     private void SetSource(MusicTrack track, string source)
     {
-        var item = new MediaPlaybackItem(MediaSource.CreateFromUri(new Uri(source)));
-        try
-        {
-            var props = item.GetDisplayProperties();
-            props.Type = MediaPlaybackType.Music;
-            props.MusicProperties.Title = track.Title;
-            if (track.Info is { } info)
-            {
-                props.MusicProperties.Artist = info.Artist;
-                props.MusicProperties.AlbumTitle = info.Album;
-            }
-
-            item.ApplyDisplayProperties(props);
-        }
-        catch
-        {
-        }
-
-        (_player.Source as IDisposable)?.Dispose();
-        _player.Source = item;
-        _player.Play();
+        _player.SetDisplay(track.Title, track.Info?.Artist, track.Info?.Album);
+        _ = _player.OpenAsync(source);
     }
 
     private async Task PlayConvertedAsync(MusicTrack track, int version)
@@ -490,19 +454,7 @@ public sealed partial class MusicPlayerWindow : Window
 
     private void UpdateSystemControls(MusicInfo info)
     {
-        try
-        {
-            if (_player.Source is not MediaPlaybackItem item) return;
-            var props = item.GetDisplayProperties();
-            props.Type = MediaPlaybackType.Music;
-            props.MusicProperties.Title = info.Title;
-            props.MusicProperties.Artist = info.Artist;
-            props.MusicProperties.AlbumTitle = info.Album;
-            item.ApplyDisplayProperties(props);
-        }
-        catch
-        {
-        }
+        _player.SetDisplay(info.Title, info.Artist, info.Album);
     }
 
     private void FillDetails(MusicInfo info, string path)
@@ -537,7 +489,7 @@ public sealed partial class MusicPlayerWindow : Window
     private void OnMediaOpened()
     {
         _failures = 0;
-        var duration = _player.PlaybackSession.NaturalDuration;
+        var duration = _player.Duration;
         if (duration > TimeSpan.Zero)
         {
             DurationText.Text = FormatTime(duration);
@@ -549,7 +501,7 @@ public sealed partial class MusicPlayerWindow : Window
     {
         if (_repeat == RepeatMode.One)
         {
-            _player.PlaybackSession.Position = TimeSpan.Zero;
+            _player.Position = TimeSpan.Zero;
             _player.Play();
             return;
         }
@@ -606,7 +558,7 @@ public sealed partial class MusicPlayerWindow : Window
                 if (_repeat == RepeatMode.Off && !manual)
                 {
                     _player.Pause();
-                    _player.PlaybackSession.Position = TimeSpan.Zero;
+                    _player.Position = TimeSpan.Zero;
                     return;
                 }
 
@@ -622,9 +574,9 @@ public sealed partial class MusicPlayerWindow : Window
         if (_tracks.Count == 0) return;
 
         // Like most players: a few seconds in, "previous" restarts the song.
-        if (_player.PlaybackSession.Position > TimeSpan.FromSeconds(3))
+        if (_player.Position > TimeSpan.FromSeconds(3))
         {
-            _player.PlaybackSession.Position = TimeSpan.Zero;
+            _player.Position = TimeSpan.Zero;
             return;
         }
 
@@ -646,33 +598,30 @@ public sealed partial class MusicPlayerWindow : Window
 
     private void TogglePlay()
     {
-        if (_player.Source is null)
+        if (!_player.HasSource)
         {
             if (_tracks.Count > 0) PlayIndex(Math.Max(0, PlaylistView.SelectedIndex));
             return;
         }
 
-        if (_player.PlaybackSession.PlaybackState == MediaPlaybackState.Playing) _player.Pause();
+        if (_player.IsPlaying) _player.Pause();
         else _player.Play();
     }
 
     private void Seek(double seconds)
     {
-        var s = _player.PlaybackSession;
-        if (!s.CanSeek) return;
-        var target = s.Position + TimeSpan.FromSeconds(seconds);
-        if (target < TimeSpan.Zero) target = TimeSpan.Zero;
-        if (s.NaturalDuration > TimeSpan.Zero && target > s.NaturalDuration) target = s.NaturalDuration;
-        s.Position = target;
+        if (!_player.HasSource) return;
+        _player.Position += TimeSpan.FromSeconds(seconds);
     }
 
     private void UpdatePosition()
     {
-        if (_player.Source is null) return;
-        var s = _player.PlaybackSession;
-        PositionText.Text = FormatTime(s.Position);
-        if (s.NaturalDuration > TimeSpan.Zero) SetSeek(s.Position.TotalSeconds / s.NaturalDuration.TotalSeconds);
-        UpdateLyricHighlight(s.Position);
+        if (!_player.HasSource) return;
+        var position = _player.Position;
+        var duration = _player.Duration;
+        PositionText.Text = FormatTime(position);
+        if (duration > TimeSpan.Zero) SetSeek(position.TotalSeconds / duration.TotalSeconds);
+        UpdateLyricHighlight(position);
     }
 
     private void SetSeek(double value)
@@ -852,10 +801,10 @@ public sealed partial class MusicPlayerWindow : Window
     private void SeekSlider_ValueChanged(object sender, RangeBaseValueChangedEventArgs e)
     {
         if (_settingSeek) return;
-        var s = _player.PlaybackSession;
-        if (!s.CanSeek || s.NaturalDuration <= TimeSpan.Zero) return;
-        s.Position = TimeSpan.FromSeconds(s.NaturalDuration.TotalSeconds * e.NewValue);
-        PositionText.Text = FormatTime(s.Position);
+        var duration = _player.Duration;
+        if (!_player.HasSource || duration <= TimeSpan.Zero) return;
+        _player.Position = TimeSpan.FromSeconds(duration.TotalSeconds * e.NewValue);
+        PositionText.Text = FormatTime(_player.Position);
     }
 
     private void PlaylistView_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
@@ -875,9 +824,7 @@ public sealed partial class MusicPlayerWindow : Window
         if (removingCurrent)
         {
             _currentTrack = null;
-            _player.Pause();
-            (_player.Source as IDisposable)?.Dispose();
-            _player.Source = null;
+            _player.Close();
             if (_tracks.Count > 0) PlayIndex(0);
             else
             {
@@ -1025,6 +972,7 @@ public sealed partial class MusicPlayerWindow : Window
             if (key?.GetValue("Repeat") is int r and >= 0 and <= 2) _repeat = (RepeatMode)r;
             PinToggle.IsChecked = key?.GetValue("OnTop") is int t && t != 0;
             if (key?.GetValue("CloseAction") is int c and >= 0 and <= 2) _closeAction = (CloseAction)c;
+            LoadEqualizerSettings(key);
         }
         catch
         {
@@ -1046,6 +994,7 @@ public sealed partial class MusicPlayerWindow : Window
             key.SetValue("Repeat", (int)_repeat, RegistryValueKind.DWord);
             key.SetValue("OnTop", PinToggle.IsChecked == true ? 1 : 0, RegistryValueKind.DWord);
             key.SetValue("CloseAction", (int)_closeAction, RegistryValueKind.DWord);
+            SaveEqualizerSettings(key);
         }
         catch
         {
@@ -1138,7 +1087,7 @@ public sealed partial class MusicPlayerWindow : Window
         [
             ("열기", true, ShowFromTray),
             (null, false, null),
-            (_player.PlaybackSession.PlaybackState == MediaPlaybackState.Playing ? "일시 정지" : "재생", _currentTrack is not null, TogglePlay),
+            (_player.IsPlaying ? "일시 정지" : "재생", _currentTrack is not null, TogglePlay),
             ("이전 곡", _tracks.Count > 0, Previous),
             ("다음 곡", _tracks.Count > 0, () => Next(manual: true)),
             (null, false, null),
@@ -1191,6 +1140,11 @@ public sealed partial class MusicPlayerWindow : Window
             SaveSettings();
         };
 
+        var anchor = (FrameworkElement)sender;
+        var eq = new MenuFlyoutItem { Text = _player.EqualizerEnabled ? $"이퀄라이저… ({_eqPreset})" : "이퀄라이저… (끔)", Icon = new FontIcon { Glyph = "\uE9E9" } };
+        eq.Click += (_, _) => DispatcherQueue.TryEnqueue(() => ShowEqualizer(anchor));
+        menu.Items.Add(eq);
+        menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(repeat);
         menu.Items.Add(shuffle);
         menu.Items.Add(new MenuFlyoutSeparator());
