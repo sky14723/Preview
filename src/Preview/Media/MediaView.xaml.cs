@@ -60,6 +60,8 @@ public sealed partial class MediaView : UserControl
         StatusFile.Text = path;
         Message.Text = string.Empty;
         _cts = new CancellationTokenSource();
+        if (IsAudio(path)) ShowMusicPanel(path);
+        else HideMusicPanel();
 
         if (FfmpegOnlyExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase))
         {
@@ -83,6 +85,7 @@ public sealed partial class MediaView : UserControl
             AutoPlay = true,
             IsLoopingEnabled = LoopToggle.IsChecked == true,
             IsMuted = MuteToggle.IsChecked == true,
+            Volume = VolumeSlider.Value / 100.0,
         };
         player.MediaFailed += Player_MediaFailed;
         player.MediaOpened += Player_MediaOpened;
@@ -98,6 +101,7 @@ public sealed partial class MediaView : UserControl
         _cts?.Dispose();
         _cts = null;
         ReleasePlayer();
+        HideMusicPanel();
         _path = null;
         _usedFfmpeg = false;
         StatusInfo.Text = string.Empty;
@@ -134,7 +138,8 @@ public sealed partial class MediaView : UserControl
             if (!ReferenceEquals(sender, _player)) return;
             StatusInfo.Text = _usedFfmpeg ? info + " · ffmpeg로 변환" : info;
             Message.Text = string.Empty;
-            if (audioOnly) Message.Text = "♪ " + Path.GetFileName(_path);
+            if (MusicPanel.Visibility == Visibility.Visible) SyncVolumeSlider();
+            else if (audioOnly) Message.Text = "♪ " + Path.GetFileName(_path);
         });
     }
 
@@ -165,6 +170,7 @@ public sealed partial class MediaView : UserControl
         {
             PlayGlyph.Glyph = playing ? "" : "";
             PlayButton.Label = playing ? "일시 정지" : "재생";
+            UpdateMusicPlayGlyph(playing);
         });
     }
 
@@ -309,12 +315,14 @@ public sealed partial class MediaView : UserControl
     private void ChangeVolume(double delta)
     {
         if (_player is { } p) p.Volume = Math.Clamp(p.Volume + delta, 0, 1);
+        SyncVolumeSlider();
     }
 
     public void HandleKey(KeyRoutedEventArgs e)
     {
         // Leave keys alone while the player's own controls (slider, buttons) have focus.
-        bool ownControls = FocusManager.GetFocusedElement(XamlRoot) is DependencyObject d && IsInside(d, Player);
+        var focused = FocusManager.GetFocusedElement(XamlRoot) as DependencyObject;
+        bool ownControls = focused is not null && (IsInside(focused, Player) || focused is Slider);
         switch (e.Key)
         {
             case VirtualKey.Space or VirtualKey.K when !ownControls:
@@ -335,12 +343,13 @@ public sealed partial class MediaView : UserControl
             case VirtualKey.M:
                 MuteToggle.IsChecked = MuteToggle.IsChecked != true;
                 if (_player is { } p) p.IsMuted = MuteToggle.IsChecked == true;
+                UpdateVolumeGlyph();
                 break;
             case VirtualKey.L:
                 LoopToggle.IsChecked = LoopToggle.IsChecked != true;
                 if (_player is { } lp) lp.IsLoopingEnabled = LoopToggle.IsChecked == true;
                 break;
-            case VirtualKey.F:
+            case VirtualKey.F when MusicPanel.Visibility != Visibility.Visible:
                 Player.IsFullWindow = !Player.IsFullWindow;
                 break;
             case VirtualKey.Escape when Player.IsFullWindow:
@@ -380,6 +389,7 @@ public sealed partial class MediaView : UserControl
     private void Mute_Click(object sender, RoutedEventArgs e)
     {
         if (_player is { } p) p.IsMuted = MuteToggle.IsChecked == true;
+        UpdateVolumeGlyph();
     }
 
     private void Loop_Click(object sender, RoutedEventArgs e)

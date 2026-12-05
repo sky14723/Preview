@@ -148,6 +148,7 @@ zip, 7z, rar, tar, gz, bz2, xz, zst, cbz/cbr/cb7(만화책)을 [SharpCompress](h
 mp4, mov, mkv, webm, avi, wmv, ts, 3gp 등 동영상과 mp3, m4a, wav, flac, ogg 등 음악을 Windows 기본 재생 엔진(Media Foundation)으로 틀어요. 하드웨어 가속을 쓰고, 설치된 코덱을 그대로 써요.
 
 - Space 재생/일시 정지, ←/→ 10초 이동(Ctrl은 1분), ↑/↓ 볼륨, M 음소거, L 반복, F 전체 화면
+- 음악 파일은 **음악 플레이어 화면**으로 열려요. 앨범 자켓(파일에 들어 있는 그림, 없으면 같은 폴더의 cover.jpg·folder.jpg 등), 제목·아티스트·앨범, 장르·연도·트랙·작곡 같은 태그, 형식(샘플레이트·비트 수·채널·비트레이트)을 보여주고, 재생 위치 막대와 볼륨 조절이 있어요.
 - HEVC(H.265)는 Store의 "HEVC Video Extensions", VP9·AV1 webm/mkv는 "VP9 Video Extensions"·"AV1 Video Extension"이 필요할 수 있어요.
 - 파일 연결 화면에도 "동영상"·"음악"이 생겼고, 처음엔 꺼져 있어요.
 - Windows가 못 트는 파일(flv, rmvb, vob, 코덱이 없는 HEVC·VP9·AV1 등)은 **ffmpeg로 H.264/AAC MP4로 바꿔서** 틀어요. H.264 영상은 다시 인코딩하지 않고 그릇만 바꿔서 빨라요. 변환 결과는 `%LOCALAPPDATA%\Preview\media-cache`에 최대 4GB까지 저장해 두고, 같은 파일은 다시 바꾸지 않아요.
