@@ -77,6 +77,8 @@ internal static unsafe partial class ShellNative
     public const uint WS_CLIPSIBLINGS = 0x04000000;
     public const uint SWP_NOZORDER = 0x0004;
     public const uint SWP_NOACTIVATE = 0x0010;
+    public const uint SWP_SHOWWINDOW = 0x0040;
+    public const nint HWND_TOP = 0;
     public const int SW_HIDE = 0;
     public const int SW_SHOW = 5;
 

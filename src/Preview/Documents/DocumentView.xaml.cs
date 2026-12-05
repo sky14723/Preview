@@ -128,6 +128,7 @@ public sealed partial class DocumentView : UserControl
     {
         if (_parentHwnd == 0) return false;
         Guid? clsid = ShellNative.FindPreviewHandler(Path.GetExtension(path));
+        Diagnostics.Write($"open {Path.GetExtension(path)} handler={clsid?.ToString() ?? "none"}");
         if (clsid is null) return false;
 
         object? handlerObject = null;
@@ -135,6 +136,7 @@ public sealed partial class DocumentView : UserControl
         {
             // Out-of-process: the handler runs in Windows' preview host, so a crash there can't take us down.
             int hr = ShellNative.CoCreateInstance(clsid.Value, 0, ShellNative.CLSCTX_LOCAL_SERVER, ShellNative.IID_IPreviewHandler, out nint unknown);
+            Diagnostics.Write($"CoCreateInstance hr=0x{hr:X8}");
             if (hr < 0 || unknown == 0) return false;
             handlerObject = s_comWrappers.GetOrCreateObjectForComInstance(unknown, CreateObjectFlags.UniqueInstance);
             Marshal.Release(unknown);
@@ -145,6 +147,7 @@ public sealed partial class DocumentView : UserControl
             var rect = CreateHostWindow();
             handler.SetWindow(_hostHwnd, ref rect);
             handler.DoPreview();
+            Diagnostics.Write("DoPreview ok");
             _handler = handler;
 
             // Some handlers (e.g. Hancom) lay out only after a later SetRect; nudge them once more.
@@ -155,8 +158,9 @@ public sealed partial class DocumentView : UserControl
             });
             return true;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            Diagnostics.Write($"preview handler failed: {ex.GetType().Name} 0x{ex.HResult:X8} {ex.Message}");
             if (handlerObject is ComObject com) com.FinalRelease();
             DestroyHostWindow();
             return false;
@@ -174,6 +178,7 @@ public sealed partial class DocumentView : UserControl
             try
             {
                 withStream.Initialize(stream, mode);
+                Diagnostics.Write("initialized with stream");
                 return true;
             }
             catch (Exception)
@@ -191,6 +196,7 @@ public sealed partial class DocumentView : UserControl
             try
             {
                 withItem.Initialize(item, mode);
+                Diagnostics.Write("initialized with item");
                 return true;
             }
             catch (Exception)
@@ -207,6 +213,7 @@ public sealed partial class DocumentView : UserControl
             try
             {
                 withFile.Initialize(path, mode);
+                Diagnostics.Write("initialized with file");
                 return true;
             }
             catch (Exception)
@@ -244,6 +251,10 @@ public sealed partial class DocumentView : UserControl
             0, "STATIC", null,
             ShellNative.WS_CHILD | ShellNative.WS_VISIBLE | ShellNative.WS_CLIPCHILDREN | ShellNative.WS_CLIPSIBLINGS,
             x, y, w, h, _parentHwnd, 0, 0, 0);
+
+        // WinUI draws its content in its own child window; put ours above it or it stays hidden.
+        ShellNative.SetWindowPos(_hostHwnd, ShellNative.HWND_TOP, x, y, w, h, ShellNative.SWP_SHOWWINDOW | ShellNative.SWP_NOACTIVATE);
+        Diagnostics.Write($"host hwnd=0x{_hostHwnd:X} parent=0x{_parentHwnd:X} bounds=({x},{y},{w},{h})");
         return new RECT(0, 0, w, h);
     }
 
@@ -278,7 +289,7 @@ public sealed partial class DocumentView : UserControl
     {
         if (_hostHwnd == 0) return;
         var (x, y, w, h) = HostBounds();
-        ShellNative.SetWindowPos(_hostHwnd, 0, x, y, w, h, ShellNative.SWP_NOZORDER | ShellNative.SWP_NOACTIVATE);
+        ShellNative.SetWindowPos(_hostHwnd, ShellNative.HWND_TOP, x, y, w, h, ShellNative.SWP_NOACTIVATE);
         if (_handler is not null)
         {
             var rect = new RECT(0, 0, w, h);
