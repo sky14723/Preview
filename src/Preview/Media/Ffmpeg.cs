@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -152,7 +153,7 @@ public static class Ffmpeg
 
             // Keep only bin\*.exe/*.dll and the license; the zip also has headers and import libraries.
             Directory.CreateDirectory(staging);
-            using (var zip = System.IO.Compression.ZipFile.OpenRead(zipPath))
+            using (var zip = ZipFile.OpenRead(zipPath))
             {
                 foreach (var entry in zip.Entries)
                 {
