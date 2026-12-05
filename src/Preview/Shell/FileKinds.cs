@@ -1,8 +1,9 @@
+using Preview.Documents;
 using Preview.Viewer;
 
 namespace Preview.Shell;
 
-public enum FileKind { Other, Image, Pdf, Text }
+public enum FileKind { Other, Image, Pdf, Text, Document }
 
 /// <summary>Decides which built-in viewer handles a file.</summary>
 public static class FileKinds
@@ -23,6 +24,7 @@ public static class FileKinds
 
     private static readonly HashSet<string> s_pdf = new(PdfExtensions, StringComparer.OrdinalIgnoreCase);
     private static readonly HashSet<string> s_text = new(TextExtensions, StringComparer.OrdinalIgnoreCase);
+    private static readonly HashSet<string> s_documents = new(DocumentView.Extensions, StringComparer.OrdinalIgnoreCase);
 
     public static FileKind Get(string path)
     {
@@ -30,6 +32,7 @@ public static class FileKinds
         string ext = Path.GetExtension(path);
         if (s_pdf.Contains(ext)) return FileKind.Pdf;
         if (s_text.Contains(ext)) return FileKind.Text;
+        if (s_documents.Contains(ext)) return FileKind.Document;
         return FileKind.Other;
     }
 

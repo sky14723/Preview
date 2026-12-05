@@ -19,6 +19,7 @@ public static class FileAssociation
         (ImageProgId, "Preview 이미지", FolderNavigator.Extensions),
         ("Preview.Pdf", "Preview PDF 문서", FileKinds.PdfExtensions),
         ("Preview.Text", "Preview 텍스트 문서", FileKinds.TextAssociationExtensions),
+        ("Preview.Document", "Preview 문서", Documents.DocumentView.Extensions),
     ];
     private const string CapabilitiesKey = @"Software\Preview\Capabilities";
 

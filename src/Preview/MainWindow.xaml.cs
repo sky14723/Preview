@@ -46,6 +46,7 @@ public sealed partial class MainWindow : Window
             ToolTipService.SetToolTip(BackButton, "닫기 (Esc)");
             PdfViewer.UseCloseButton();
             TextViewer.UseCloseButton();
+            DocViewer.UseCloseButton();
         }
 
         ThumbList.ItemsSource = _thumbs;
@@ -53,7 +54,14 @@ public sealed partial class MainWindow : Window
         Browser.FileOpenRequested += (_, path) => OpenInNewWindow(path);
         PdfViewer.BackRequested += (_, _) => BackToBrowserFrom(PdfViewer.FilePath);
         TextViewer.BackRequested += (_, _) => BackToBrowserFrom(TextViewer.FilePath);
-        Closed += (_, _) => _cache.Clear();
+        DocViewer.BackRequested += (_, _) => BackToBrowserFrom(DocViewer.FilePath);
+        DocViewer.AttachWindow(Microsoft.UI.Win32Interop.GetWindowFromWindowId(AppWindow.Id));
+        Closed += (_, _) =>
+        {
+            _cache.Clear();
+            DocViewer.Close();
+            PdfViewer.Close();
+        };
     }
 
     private bool IsViewerVisible => ViewerPanel.Visibility == Visibility.Visible;
@@ -76,13 +84,14 @@ public sealed partial class MainWindow : Window
     /// <summary>Shows one of the four screens and releases whatever the others were holding.</summary>
     private void ShowPanel(UIElement panel)
     {
-        foreach (UIElement p in (UIElement[])[Browser, ViewerPanel, PdfViewer, TextViewer])
+        foreach (UIElement p in (UIElement[])[Browser, ViewerPanel, PdfViewer, TextViewer, DocViewer])
         {
             p.Visibility = ReferenceEquals(p, panel) ? Visibility.Visible : Visibility.Collapsed;
         }
 
         if (!ReferenceEquals(panel, PdfViewer)) PdfViewer.Close();
         if (!ReferenceEquals(panel, TextViewer)) TextViewer.Close();
+        if (!ReferenceEquals(panel, DocViewer)) DocViewer.Close();
         if (!ReferenceEquals(panel, ViewerPanel))
         {
             _loadToken++;
@@ -139,6 +148,11 @@ public sealed partial class MainWindow : Window
                 ShowPanel(TextViewer);
                 Title = $"{Path.GetFileName(path)} - {AppName}";
                 await TextViewer.OpenAsync(path);
+                return;
+            case FileKind.Document:
+                ShowPanel(DocViewer);
+                Title = $"{Path.GetFileName(path)} - {AppName}";
+                await DocViewer.OpenAsync(path);
                 return;
         }
 

@@ -4,6 +4,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:browser="using:Preview.Browser"
+    xmlns:docs="using:Preview.Documents"
     xmlns:models="using:Preview.Models"
     xmlns:pdf="using:Preview.Pdf"
     xmlns:text="using:Preview.Text"
@@ -22,6 +23,8 @@
         <pdf:PdfView x:Name="PdfViewer" Visibility="Collapsed" />
 
         <text:TextView x:Name="TextViewer" Visibility="Collapsed" />
+
+        <docs:DocumentView x:Name="DocViewer" Visibility="Collapsed" />
 
         <Grid x:Name="ViewerPanel" Visibility="Collapsed">
         <Grid.RowDefinitions>
