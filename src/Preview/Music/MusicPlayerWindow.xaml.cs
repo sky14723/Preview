@@ -120,6 +120,11 @@ public sealed partial class MusicPlayerWindow : Window
             }
         }
 
+        // Title, artist and album stay on one line and scroll sideways when they don't fit.
+        Marquee.Attach(TrackTitle);
+        Marquee.Attach(TrackArtist);
+        Marquee.Attach(TrackAlbum);
+
         TitleDrag.Loaded += (_, _) => UpdateTitleBarInsets();
         Root.SizeChanged += (_, _) => UpdateTitleBarInsets();
 
@@ -793,6 +798,10 @@ public sealed partial class MusicPlayerWindow : Window
         SetAccent(ShuffleGlyph, _shuffle);
         RepeatGlyph.Glyph = _repeat == RepeatMode.One ? "" : "";
         RepeatGlyph.Opacity = _repeat == RepeatMode.Off ? 0.4 : 1;
+        if (ShuffleGlyph.Parent is DependencyObject shuffleButton)
+            ToolTipService.SetToolTip(shuffleButton, _shuffle ? "랜덤 재생: 켬 (S)" : "랜덤 재생: 끔 (S)");
+        if (RepeatGlyph.Parent is DependencyObject repeatButton)
+            ToolTipService.SetToolTip(repeatButton, _repeat switch { RepeatMode.One => "한 곡 반복 (R)", RepeatMode.All => "전체 반복 (R)", _ => "반복 안 함 (R)" });
         SetAccent(RepeatGlyph, _repeat != RepeatMode.Off);
         ToolTipService.SetToolTip(ShuffleButton, _shuffle ? "섞어 듣기 켜짐 (S)" : "섞어 듣기 꺼짐 (S)");
         ToolTipService.SetToolTip(RepeatButton, _repeat switch { RepeatMode.Off => "반복 안 함 (R)", RepeatMode.All => "전체 반복 (R)", _ => "한 곡 반복 (R)" });
@@ -1155,6 +1164,30 @@ public sealed partial class MusicPlayerWindow : Window
             sub.Items.Add(item);
         }
 
+        var repeat = new MenuFlyoutSubItem { Text = "반복", Icon = new FontIcon { Glyph = "\uE8EE" } };
+        foreach (var (text, mode) in new[] { ("한 곡 반복", RepeatMode.One), ("전체 반복", RepeatMode.All), ("반복 안 함", RepeatMode.Off) })
+        {
+            var item = new RadioMenuFlyoutItem { Text = text, GroupName = "Repeat", IsChecked = _repeat == mode };
+            item.Click += (_, _) =>
+            {
+                _repeat = mode;
+                UpdateModeGlyphs();
+                SaveSettings();
+            };
+            repeat.Items.Add(item);
+        }
+
+        var shuffle = new ToggleMenuFlyoutItem { Text = "랜덤 재생", IsChecked = _shuffle, Icon = new FontIcon { Glyph = "\uE8B1" } };
+        shuffle.Click += (_, _) =>
+        {
+            _shuffle = shuffle.IsChecked;
+            UpdateModeGlyphs();
+            SaveSettings();
+        };
+
+        menu.Items.Add(repeat);
+        menu.Items.Add(shuffle);
+        menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(sub);
         menu.Items.Add(new MenuFlyoutSeparator());
         var exit = new MenuFlyoutItem { Text = "프로그램 종료", Icon = new FontIcon { Glyph = "\uE7E8" } };
