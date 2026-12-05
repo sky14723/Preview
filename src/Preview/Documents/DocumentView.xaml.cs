@@ -221,7 +221,7 @@ public sealed partial class DocumentView : UserControl
             {
             }
 
-            if (_handler is ComObject com) com.FinalRelease();
+            if ((object)_handler is ComObject com) com.FinalRelease();
             _handler = null;
         }
 

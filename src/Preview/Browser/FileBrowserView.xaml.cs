@@ -350,36 +350,7 @@ public sealed partial class FileBrowserView : UserControl
 
     private void ViewDetails_Click(object sender, RoutedEventArgs e) => SetDetails(true);
 
-    private async void DefaultApp_Click(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            FileAssociation.Register();
-        }
-        catch (Exception ex)
-        {
-            StatusText.Text = $"등록하지 못했어요: {ex.Message}";
-            return;
-        }
-
-        var dialog = new ContentDialog
-        {
-            XamlRoot = XamlRoot,
-            Title = "기본 앱으로 설정",
-            Content = "Preview를 Windows에 등록했어요.\n\n" +
-                      "Windows는 앱이 스스로 기본 앱이 되는 것을 막아두어서, 마지막 선택은 직접 해주셔야 해요. " +
-                      "이어서 열리는 '기본 앱' 설정에서 Preview를 찾아 .png, .jpg 등 원하는 형식을 Preview로 바꿔 주세요.\n\n" +
-                      "또는 탐색기에서 이미지를 오른쪽 클릭 → 연결 프로그램 → 다른 앱 선택 → Preview → '항상'을 눌러도 돼요.",
-            PrimaryButtonText = "설정 열기",
-            CloseButtonText = "닫기",
-            DefaultButton = ContentDialogButton.Primary,
-        };
-
-        if (await dialog.ShowAsync() == ContentDialogResult.Primary)
-        {
-            await FileAssociation.OpenDefaultAppsSettingsAsync();
-        }
-    }
+    private async void DefaultApp_Click(object sender, RoutedEventArgs e) => await FileAssociationDialog.ShowAsync(XamlRoot);
 
     private static bool SamePath(string a, string b) =>
         string.Equals(Path.TrimEndingDirectorySeparator(a), Path.TrimEndingDirectorySeparator(b), StringComparison.OrdinalIgnoreCase);

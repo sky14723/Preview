@@ -70,10 +70,10 @@
                     </MenuFlyout>
                 </DropDownButton.Flyout>
             </DropDownButton>
-            <Button Grid.Column="6" VerticalAlignment="Center" Click="DefaultApp_Click" ToolTipService.ToolTip="Preview를 기본 앱으로 설정">
+            <Button Grid.Column="6" VerticalAlignment="Center" Click="DefaultApp_Click" ToolTipService.ToolTip="Preview로 열 파일 형식 고르기">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                     <FontIcon FontSize="14" Glyph="&#xE713;" />
-                    <TextBlock Text="기본 앱 설정" />
+                    <TextBlock Text="파일 연결" />
                 </StackPanel>
             </Button>
         </Grid>
