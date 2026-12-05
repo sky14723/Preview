@@ -25,6 +25,7 @@
         </Grid.Resources>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
         <Grid Padding="16,8,8,4">
@@ -44,12 +45,25 @@
                 <Button Click="RemoveSelected_Click" Style="{StaticResource SmallIconButton}" ToolTipService.ToolTip="목록에서 빼기 (Delete)">
                     <FontIcon FontSize="13" Glyph="&#xE738;" />
                 </Button>
+                <Button Click="ListMore_Click" Style="{StaticResource SmallIconButton}" ToolTipService.ToolTip="목록 열기·저장">
+                    <FontIcon FontSize="13" Glyph="&#xE712;" />
+                </Button>
             </StackPanel>
         </Grid>
+        <TextBox
+            x:Name="SearchBox"
+            Grid.Row="1"
+            Margin="12,0,12,6"
+            PlaceholderText="목록에서 찾기 (Ctrl+F)"
+            TextChanged="SearchBox_TextChanged"
+            KeyDown="SearchBox_KeyDown" />
         <ListView
             x:Name="PlaylistView"
-            Grid.Row="1"
+            Grid.Row="2"
             Padding="0,0,0,8"
+            AllowDrop="True"
+            CanDragItems="True"
+            CanReorderItems="True"
             DoubleTapped="PlaylistView_DoubleTapped"
             SelectionMode="Extended">
             <ListView.ItemTemplate>
@@ -60,7 +74,7 @@
         </ListView>
         <TextBlock
             x:Name="EmptyListText"
-            Grid.Row="1"
+            Grid.Row="2"
             Margin="24"
             HorizontalAlignment="Center"
             VerticalAlignment="Center"

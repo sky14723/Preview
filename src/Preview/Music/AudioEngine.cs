@@ -70,6 +70,9 @@ internal sealed partial class AudioEngine : IDisposable
     public event Action? NextPressed;
     public event Action? PreviousPressed;
 
+    /// <summary>Moved on to the prepared next song by itself (gapless or crossfade); the path of the new song.</summary>
+    public event Action<string>? Advanced;
+
     public bool HasSource => _input is not null;
     public bool IsPlaying => _playing && _input is not null;
     public TimeSpan Duration => _input?.Duration ?? TimeSpan.Zero;
@@ -244,6 +247,8 @@ internal sealed partial class AudioEngine : IDisposable
         {
         }
 
+        CancelNext();
+        FinishFade();
         DisposeInput();
         try
         {
@@ -278,9 +283,15 @@ internal sealed partial class AudioEngine : IDisposable
 
     private void ApplyGain()
     {
+        double level = _muted ? 0 : _volume * _sleepFade;
         if (_input is { } input)
         {
-            try { input.OutgoingGain = _muted ? 0 : _volume; } catch { }
+            try { input.OutgoingGain = level * _fadeIn; } catch { }
+        }
+
+        if (_fadingOut is { } old)
+        {
+            try { old.OutgoingGain = level * (1 - _fadeIn); } catch { }
         }
     }
 
@@ -288,10 +299,13 @@ internal sealed partial class AudioEngine : IDisposable
 
     public Task OpenAsync(string path) => OpenAsync(path, autoPlay: true, start: TimeSpan.Zero);
 
-    private async Task OpenAsync(string path, bool autoPlay, TimeSpan start)
+    /// <summary>Opens a song, optionally starting part way in (resume) and/or paused.</summary>
+    public async Task OpenAsync(string path, bool autoPlay, TimeSpan start)
     {
         int version = ++_openVersion;
         _path = path;
+        CancelNext();
+        FinishFade();
         DisposeInput();
         SetPlaying(false);
 
@@ -326,10 +340,7 @@ internal sealed partial class AudioEngine : IDisposable
             var input = result.Node;
             _routedToTap = NeedsProcessing && _tap is not null;
             input.AddOutgoingConnection(RouteTarget(_routedToTap));
-            input.MediaSourceCompleted += (sender, _) => _ui.TryEnqueue(() =>
-            {
-                if (ReferenceEquals(sender, _input)) Ended?.Invoke();
-            });
+            input.MediaSourceCompleted += (sender, _) => _ui.TryEnqueue(() => OnCompleted(sender));
             _input = input;
             ApplyGain();
             if (start > TimeSpan.Zero) Position = start;
@@ -375,6 +386,8 @@ internal sealed partial class AudioEngine : IDisposable
     public void Close()
     {
         _openVersion++;
+        CancelNext();
+        FinishFade();
         Pause();
         DisposeInput();
         _path = null;

@@ -23,6 +23,7 @@ public sealed partial class MusicPlayerWindow
         {
             nint hwnd = Microsoft.UI.Win32Interop.GetWindowFromWindowId(AppWindow.Id);
             s_playerHwnd = hwnd;
+            RegisterTaskbarMessage();
             SetWindowSubclass(hwnd, &NoMaximizeProc, SubclassId, 0);
         }
         catch (Exception ex)
@@ -67,6 +68,7 @@ public sealed partial class MusicPlayerWindow
     private static nint NoMaximizeProc(nint hwnd, uint msg, nint wParam, nint lParam, nuint id, nuint data)
     {
         if (msg == WM_NCLBUTTONDBLCLK) return 0;
+        if (HandleTaskbarMessage(msg, wParam)) return 0;
         if (msg == WM_SYSCOMMAND && ((int)wParam & 0xFFF0) == SC_MAXIMIZE) return 0;
         return DefSubclassProc(hwnd, msg, wParam, lParam);
     }

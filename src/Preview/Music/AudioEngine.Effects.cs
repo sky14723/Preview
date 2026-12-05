@@ -28,6 +28,11 @@ internal sealed partial class AudioEngine
 
     private volatile float _widen;      // 0..1
     private volatile float _crossfeed;  // 0..1
+    private volatile bool _normalize;
+
+    // Loudness leveling state (graph thread only).
+    private float _energy = 0.01f;   // smoothed mean square
+    private float _levelGain = 1f;
     private double _reverbAmount;       // 0..1
 
     // Crossfeed state (graph thread only).
@@ -58,6 +63,17 @@ internal sealed partial class AudioEngine
         }
     }
 
+    /// <summary>Evens out loudness between songs (slow automatic gain with a soft limiter).</summary>
+    public bool Normalize
+    {
+        get => _normalize;
+        set
+        {
+            _normalize = value;
+            UpdateRouting();
+        }
+    }
+
     /// <summary>Room (reverb), 0 (off) to 1.</summary>
     public double ReverbAmount
     {
@@ -69,7 +85,7 @@ internal sealed partial class AudioEngine
         }
     }
 
-    private bool NeedsProcessing => !_dspFailed && (_widen > 0.005f || _crossfeed > 0.005f);
+    private bool NeedsProcessing => !_dspFailed && (_widen > 0.005f || _crossfeed > 0.005f || _normalize);
 
     private IAudioNode? RouteTarget(bool routedToTap) => routedToTap ? _tap : _output;
 
@@ -151,6 +167,7 @@ internal sealed partial class AudioEngine
         if (_input is not { } input || _output is null || _tap is null) return;
         bool want = NeedsProcessing;
         if (want == _routedToTap) return;
+        FinishFade();
         try
         {
             if (RouteTarget(_routedToTap) is { } old) input.RemoveOutgoingConnection(old);
@@ -234,6 +251,7 @@ internal sealed partial class AudioEngine
         if (_channels != 2)
         {
             Buffer.MemoryCopy(src, dst, samples * sizeof(float), samples * sizeof(float));
+            if (_normalize) Level(dst, samples, Math.Max(1, _channels));
             return;
         }
 
@@ -269,11 +287,59 @@ internal sealed partial class AudioEngine
                 (l, r) = ((l + feed * fromR) * norm, (r + feed * fromL) * norm);
             }
 
-            dst[i] = Math.Clamp(l, -1f, 1f);
-            dst[i + 1] = Math.Clamp(r, -1f, 1f);
+            dst[i] = l;
+            dst[i + 1] = r;
         }
 
         _delayPos = pos;
+        if (_normalize) Level(dst, samples, 2);
+        else
+        {
+            for (int i = 0; i < samples; i++) dst[i] = Math.Clamp(dst[i], -1f, 1f);
+        }
+    }
+
+    /// <summary>
+    /// Brings quiet songs up and loud ones down toward one listening level: the level is measured
+    /// over a few seconds, the gain follows slowly (faster going down), at most ±9 dB, and peaks are
+    /// rounded off softly instead of clipping. Silence never pumps the gain up.
+    /// </summary>
+    private unsafe void Level(float* buf, int samples, int channels)
+    {
+        const float target = 0.01f;                 // mean square of about -20 dBFS RMS
+        const float silence = 0.00001f;             // about -50 dBFS
+        float measure = 1f / (3f * _sampleRate);    // ~3 s window
+        float down = 1f / (0.8f * _sampleRate);
+        float up = 1f / (5f * _sampleRate);
+        float energy = _energy, gain = _levelGain;
+
+        for (int i = 0; i + channels <= samples; i += channels)
+        {
+            float sum = 0;
+            for (int c = 0; c < channels; c++) sum += buf[i + c] * buf[i + c];
+            energy += measure * (sum / channels - energy);
+
+            if (energy > silence)
+            {
+                float want = Math.Clamp(MathF.Sqrt(target / energy), 0.35f, 2.8f);
+                gain += (want < gain ? down : up) * (want - gain);
+            }
+
+            for (int c = 0; c < channels; c++) buf[i + c] = SoftLimit(buf[i + c] * gain);
+        }
+
+        _energy = energy;
+        _levelGain = gain;
+    }
+
+    // Linear up to 0.8, then bends smoothly toward 1.0.
+    private static float SoftLimit(float x)
+    {
+        float a = MathF.Abs(x);
+        if (a <= 0.8f) return x;
+        float over = (a - 0.8f) / 0.2f;
+        float y = 0.8f + 0.2f * (over / (1 + over));
+        return x < 0 ? -y : y;
     }
 
     private static readonly Guid IID_IMemoryBufferByteAccess = new("5b0d3235-4dba-4d44-865e-8f1d0e4fd04d");

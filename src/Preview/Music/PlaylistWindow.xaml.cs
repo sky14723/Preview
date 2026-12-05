@@ -25,7 +25,8 @@ public sealed partial class PlaylistWindow : Window
         UpdateHeader();
     }
 
-    public int SelectedIndex => PlaylistView.SelectedIndex;
+    /// <summary>Index of the selected song in the whole list (also while a search shows only some).</summary>
+    public int SelectedIndex => PlaylistView.SelectedItem is MusicTrack t ? _tracks.IndexOf(t) : -1;
 
     public void ScrollTo(MusicTrack track)
     {
@@ -38,11 +39,86 @@ public sealed partial class PlaylistWindow : Window
         }
     }
 
-    private void Tracks_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs e) => UpdateHeader();
+    private void Tracks_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        UpdateHeader();
+        if (_filtered) ApplyFilter();
+    }
+
+    // ---- Search ------------------------------------------------------------------------------------
+
+    private bool _filtered;
+
+    private void SearchBox_TextChanged(object sender, TextChangedEventArgs e) => ApplyFilter();
+
+    /// <summary>Shows only matching songs; the order can't be changed while searching.</summary>
+    private void ApplyFilter()
+    {
+        string query = SearchBox.Text.Trim();
+        if (query.Length == 0)
+        {
+            if (!_filtered) return;
+            _filtered = false;
+            PlaylistView.ItemsSource = _tracks;
+            PlaylistView.CanReorderItems = true;
+            UpdateHeader();
+            return;
+        }
+
+        _filtered = true;
+        PlaylistView.CanReorderItems = false;
+        PlaylistView.ItemsSource = _tracks.Where(t => Matches(t, query)).ToList();
+        UpdateHeader();
+    }
+
+    private static bool Matches(MusicTrack t, string query) =>
+        t.Title.Contains(query, StringComparison.CurrentCultureIgnoreCase)
+        || t.Subtitle.Contains(query, StringComparison.CurrentCultureIgnoreCase)
+        || Path.GetFileName(t.FilePath).Contains(query, StringComparison.CurrentCultureIgnoreCase);
+
+    private void SearchBox_KeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == VirtualKey.Enter && PlaylistView.ItemsSource is IList<MusicTrack> shown && shown.Count > 0)
+        {
+            _owner.PlayTrack(PlaylistView.SelectedItem as MusicTrack ?? shown[0]);
+            e.Handled = true;
+        }
+        else if (e.Key == VirtualKey.Down && PlaylistView.Items.Count > 0)
+        {
+            PlaylistView.SelectedIndex = 0;
+            (PlaylistView.ContainerFromIndex(0) as Control)?.Focus(FocusState.Keyboard);
+            e.Handled = true;
+        }
+        else if (e.Key == VirtualKey.Escape)
+        {
+            SearchBox.Text = string.Empty;
+            PlaylistView.Focus(FocusState.Keyboard);
+            e.Handled = true;
+        }
+    }
+
+    private void ListMore_Click(object sender, RoutedEventArgs e)
+    {
+        var menu = new MenuFlyout();
+        void Add(string text, string glyph, bool enabled, Action action)
+        {
+            var item = new MenuFlyoutItem { Text = text, Icon = new FontIcon { Glyph = glyph }, IsEnabled = enabled };
+            item.Click += (_, _) => action();
+            menu.Items.Add(item);
+        }
+
+        Add("재생 목록 열기 (.m3u)…", "\uE8E5", true, _owner.LoadPlaylistFromPicker);
+        Add("재생 목록 저장 (.m3u8)…", "\uE74E", _tracks.Count > 0, _owner.SavePlaylistToPicker);
+        menu.Items.Add(new MenuFlyoutSeparator());
+        Add("목록 비우기", "\uE74D", _tracks.Count > 0, _owner.ClearList);
+        menu.ShowAt((FrameworkElement)sender);
+    }
 
     private void UpdateHeader()
     {
-        ListHeader.Text = _tracks.Count == 0 ? "재생 목록" : $"재생 목록 · {_tracks.Count}곡";
+        ListHeader.Text = _tracks.Count == 0 ? "재생 목록"
+            : _filtered && PlaylistView.ItemsSource is IList<MusicTrack> shown ? $"재생 목록 · {shown.Count}/{_tracks.Count}곡"
+            : $"재생 목록 · {_tracks.Count}곡";
         EmptyListText.Visibility = _tracks.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -66,6 +142,15 @@ public sealed partial class PlaylistWindow : Window
     private void Root_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
     {
         var focused = FocusManager.GetFocusedElement(Root.XamlRoot) as DependencyObject;
+        if (e.Key == VirtualKey.F && InputKeyboardSourceDown(VirtualKey.Control))
+        {
+            SearchBox.Focus(FocusState.Keyboard);
+            SearchBox.SelectAll();
+            e.Handled = true;
+            return;
+        }
+
+        if (focused is TextBox) return; // typing in the search box
         bool inList = focused is ListViewItem or ListView;
         if (inList && e.Key == VirtualKey.Enter && PlaylistView.SelectedItem is MusicTrack selected)
         {
@@ -85,4 +170,7 @@ public sealed partial class PlaylistWindow : Window
         if (inList && e.Key is VirtualKey.Up or VirtualKey.Down or VirtualKey.PageUp or VirtualKey.PageDown or VirtualKey.Home or VirtualKey.End) return;
         e.Handled = _owner.HandleKey(e.Key, inList: inList, inSlider: false);
     }
+
+    private static bool InputKeyboardSourceDown(VirtualKey key) =>
+        Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(key).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
 }

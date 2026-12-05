@@ -178,7 +178,7 @@ public sealed partial class MusicPlayerWindow
 
         if (side == _listSide && _currentTrack is { } t) PlaylistWin?.ScrollTo(t);
         if (side == _lyricsSide) _lyricIndex = -2;
-        if (!AppWindow.IsVisible) return; // in the tray: shown again with the player
+        if (!AppWindow.IsVisible || _mini) return; // in the tray or mini: shown again with the full player
 
         var w = side.Window;
         double scale = ScaleOf(w);
@@ -306,6 +306,7 @@ public sealed partial class MusicPlayerWindow
     /// <summary>After the player comes back from the tray: show the windows that were open.</summary>
     private void ShowOpenSides()
     {
+        if (_mini) return;
         foreach (var side in _sides.Where(s => s.Open))
         {
             try
@@ -390,7 +391,7 @@ public sealed partial class MusicPlayerWindow
     /// <summary>Moves every stuck window to its place next to what it's stuck to.</summary>
     private void LayoutDocked()
     {
-        if (_layingOut || !AppWindow.IsVisible || _sides.Count == 0) return;
+        if (_layingOut || !AppWindow.IsVisible || _mini || _sides.Count == 0) return;
         _layingOut = true;
         try
         {

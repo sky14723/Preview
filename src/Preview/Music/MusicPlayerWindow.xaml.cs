@@ -147,6 +147,7 @@ public sealed partial class MusicPlayerWindow : Window
         _player.PreviousPressed += Previous;
 
         LoadSettings();
+        InitExtras();
         AppWindow.Closing += AppWindow_Closing;
         try
         {
@@ -160,13 +161,19 @@ public sealed partial class MusicPlayerWindow : Window
 
         _timer = DispatcherQueue.CreateTimer();
         _timer.Interval = TimeSpan.FromMilliseconds(200);
-        _timer.Tick += (_, _) => UpdatePosition();
+        _timer.Tick += (_, _) =>
+        {
+            UpdatePosition();
+            PrepareNextIfDue();
+        };
         _timer.Start();
 
         Closed += (_, _) =>
         {
+            SavePlaylistNow();
             CloseSides();
             RemoveMaximizeBlock();
+            StopExtras();
             _timer.Stop();
             _convertCts?.Cancel();
             try
@@ -347,7 +354,10 @@ public sealed partial class MusicPlayerWindow : Window
 
     // ---- Playback ---------------------------------------------------------------------
 
-    private void PlayIndex(int index)
+    private void PlayIndex(int index) => PlayIndex(index, open: true);
+
+    /// <summary>Shows a song as the current one; <paramref name="open"/> false when the engine already plays it.</summary>
+    private void PlayIndex(int index, bool open)
     {
         if (index < 0 || index >= _tracks.Count) return;
         var track = _tracks[index];
@@ -364,15 +374,23 @@ public sealed partial class MusicPlayerWindow : Window
         _lyrics = null;
         _lyricIndex = -2;
         ShowTrack(track);
-        if (NeedsFfmpeg(track.FilePath)) _ = PlayConvertedAsync(track, version);
-        else SetSource(track, track.FilePath);
+        _preparedTrack = null;
+        _plannedShuffle = -1;
+        if (open)
+        {
+            if (NeedsFfmpeg(track.FilePath)) _ = PlayConvertedAsync(track, version);
+            else SetSource(track, track.FilePath);
+        }
+
         _ = LoadNowPlayingAsync(track, version);
+        SavePlaylistSoon();
     }
 
     private void SetSource(MusicTrack track, string source)
     {
         _player.SetDisplay(track.Title, track.Info?.Artist, track.Info?.Album);
-        _ = _player.OpenAsync(source);
+        var start = TakeResumePosition(track);
+        _ = _player.OpenAsync(source, autoPlay: true, start: start);
     }
 
     private async Task PlayConvertedAsync(MusicTrack track, int version)
@@ -512,6 +530,7 @@ public sealed partial class MusicPlayerWindow : Window
 
     private void OnMediaEnded()
     {
+        if (StopForSleep()) return;
         if (_repeat == RepeatMode.One)
         {
             _player.Position = TimeSpan.Zero;
@@ -724,6 +743,10 @@ public sealed partial class MusicPlayerWindow : Window
         MiniBar.Visibility = mini ? Visibility.Visible : Visibility.Collapsed;
         ApplyPlayerSize();
         UpdatePosition();
+
+        // The mini player travels light: stuck and free windows hide with it and come back after.
+        if (mini) HideSides();
+        else if (AppWindow.IsVisible) ShowOpenSides();
     }
 
     private void Minimize_Click(object sender, RoutedEventArgs e)
@@ -804,6 +827,7 @@ public sealed partial class MusicPlayerWindow : Window
 
     private void UpdateModeGlyphs()
     {
+        ForgetPreparedNext(); // repeat or shuffle changed: the next song may be another one
         ShuffleGlyph.Opacity = _shuffle ? 1 : 0.4;
         SetAccent(ShuffleGlyph, _shuffle);
         RepeatGlyph.Glyph = _repeat == RepeatMode.One ? "" : "";
@@ -1060,6 +1084,7 @@ public sealed partial class MusicPlayerWindow : Window
             key.SetValue("CloseAction", (int)_closeAction, RegistryValueKind.DWord);
             SaveEqualizerSettings(key);
             SaveSides(key);
+            SaveExtras(key);
         }
         catch
         {
@@ -1243,6 +1268,7 @@ public sealed partial class MusicPlayerWindow : Window
         menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(repeat);
         menu.Items.Add(shuffle);
+        AddPlaybackMenuItems(menu);
         menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(sub);
         menu.Items.Add(new MenuFlyoutSeparator());
