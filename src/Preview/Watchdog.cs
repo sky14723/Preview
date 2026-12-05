@@ -172,7 +172,7 @@ internal static partial class Watchdog
             $"{AppInfo.DisplayName} 앱에 문제가 있어서 {which}이 종료되었습니다.",
             $"{what} 불편을 끼쳐드려서 죄송합니다.\n\n어떤 작업 중이었다면, 작업 중이던 정보를 잃게 될 수도 있습니다.",
             [
-                new ErrorDialog.Choice(ReopenId, file is null ? "다시 시작" : "이 파일 다시 열기"),
+                new ErrorDialog.Choice(ReopenId, file is null ? "프로그램 다시 시작" : "이 파일 다시 열기"),
                 new ErrorDialog.Choice(CloseId, "닫기"),
             ],
             cancelId: CloseId,

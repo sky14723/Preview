@@ -17,6 +17,7 @@ internal static unsafe partial class ErrorDialog
 
     private const int TDF_ENABLE_HYPERLINKS = 0x0001;
     private const int TDF_ALLOW_DIALOG_CANCELLATION = 0x0008;
+    private const int TDF_USE_HICON_MAIN = 0x0002;
     private const int TDF_USE_COMMAND_LINKS = 0x0010;
     private const int TDF_EXPAND_FOOTER_AREA = 0x0040;
     private const int TDF_POSITION_RELATIVE_TO_WINDOW = 0x1000;
@@ -130,6 +131,13 @@ internal static unsafe partial class ErrorDialog
     [LibraryImport("comctl32.dll")]
     private static partial int TaskDialogIndirect(TASKDIALOGCONFIG* config, int* button, int* radio, int* verification);
 
+    [LibraryImport("shell32.dll", EntryPoint = "ExtractIconExW", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial uint ExtractIconEx(string file, int index, nint* large, nint* small, uint count);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool DestroyIcon(nint icon);
+
     [LibraryImport("user32.dll", EntryPoint = "MessageBoxW", StringMarshalling = StringMarshalling.Utf16)]
     private static partial int MessageBox(nint hWnd, string text, string caption, uint type);
 
@@ -174,8 +182,23 @@ internal static unsafe partial class ErrorDialog
     {
         // Command links put an optional note on a second line.
         var labels = choices.Select(c => c.Note is null ? c.Text : $"{c.Text}\n{c.Note}").ToArray();
-        bool links = choices.Any(c => c.Note is not null);
-        string? footer = null;
+        bool hasLog = logPath is not null && File.Exists(logPath);
+
+        // Like Windows' own "작동이 중지되었습니다" window: app icon, arrow buttons, and
+        // "문제에 관한 정보 보기" at the bottom with the details and a link to the log.
+        string? expanded = string.IsNullOrWhiteSpace(details) ? null : details.Trim();
+        if (hasLog)
+        {
+            string link = $"<a href=\"{logPath}\">오류 기록 열기</a> (메모장 같은 텍스트 앱으로 열려요)";
+            expanded = expanded is null ? link : $"{expanded}\n\n{link}";
+        }
+
+        nint appIcon = 0;
+        if (Environment.ProcessPath is { } exe)
+        {
+            try { ExtractIconEx(exe, 0, &appIcon, null, 1); } catch { }
+        }
+
 
         var handles = new List<GCHandle>();
         char* Pin(string? s)
@@ -188,35 +211,32 @@ internal static unsafe partial class ErrorDialog
 
         try
         {
-            bool hasLog = logPath is not null && File.Exists(logPath);
-            int count = choices.Count + (hasLog ? 1 : 0);
+            int count = choices.Count;
             var buttons = stackalloc TASKDIALOG_BUTTON[Math.Max(1, count)];
             for (int i = 0; i < choices.Count; i++)
             {
                 buttons[i] = new TASKDIALOG_BUTTON { nButtonID = choices[i].Id, pszButtonText = Pin(labels[i]) };
             }
 
-            // "오류 기록 보기" opens the log in Notepad (or the picker) and leaves this window open.
-            if (hasLog) buttons[choices.Count] = new TASKDIALOG_BUTTON { nButtonID = OpenLogId, pszButtonText = Pin(links ? "오류 내용 보기\n메모장 같은 텍스트 앱으로 열어요" : "오류 내용 보기") };
             t_logPath = hasLog ? logPath : null;
 
             var config = new TASKDIALOGCONFIG
             {
                 cbSize = (uint)sizeof(TASKDIALOGCONFIG),
                 hwndParent = owner,
-                dwFlags = TDF_ALLOW_DIALOG_CANCELLATION | TDF_EXPAND_FOOTER_AREA | (footer is null ? 0 : TDF_ENABLE_HYPERLINKS)
-                    | (links ? TDF_USE_COMMAND_LINKS : 0) | (owner != 0 ? TDF_POSITION_RELATIVE_TO_WINDOW : 0),
+                dwFlags = TDF_ALLOW_DIALOG_CANCELLATION | TDF_EXPAND_FOOTER_AREA | TDF_ENABLE_HYPERLINKS
+                    | (count > 0 ? TDF_USE_COMMAND_LINKS : 0) | (appIcon != 0 ? TDF_USE_HICON_MAIN : 0)
+                    | (owner != 0 ? TDF_POSITION_RELATIVE_TO_WINDOW : 0),
                 pszWindowTitle = Pin(title),
-                pszMainIcon = kind switch { Kind.Error => 0xFFFE, Kind.Warning => 0xFFFF, _ => 0xFFFD },
+                pszMainIcon = appIcon != 0 ? appIcon : kind switch { Kind.Error => 0xFFFE, Kind.Warning => 0xFFFF, _ => 0xFFFD },
                 pszMainInstruction = Pin(instruction),
                 pszContent = Pin(content),
                 cButtons = (uint)count,
                 pButtons = count > 0 ? buttons : null,
                 nDefaultButton = choices.Count > 0 ? choices[0].Id : 0,
-                pszExpandedInformation = Pin(hasLog || string.IsNullOrWhiteSpace(details) ? null : details),
-                pszExpandedControlText = Pin("오류 내용 숨기기"),
-                pszCollapsedControlText = Pin("오류 내용 보기"),
-                pszFooter = Pin(footer),
+                pszExpandedInformation = Pin(expanded),
+                pszExpandedControlText = Pin("문제에 관한 정보 숨기기"),
+                pszCollapsedControlText = Pin("문제에 관한 정보 보기"),
                 pfCallback = &Callback,
                 lpCallbackData = topmost ? 1 : 0,
             };
@@ -231,6 +251,7 @@ internal static unsafe partial class ErrorDialog
         finally
         {
             t_logPath = null;
+            if (appIcon != 0) DestroyIcon(appIcon);
             foreach (var h in handles) h.Free();
         }
     }
