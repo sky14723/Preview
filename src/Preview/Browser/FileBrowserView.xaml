@@ -30,6 +30,7 @@
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <Button x:Name="BackButton" Grid.Column="0" Click="Back_Click" Style="{StaticResource NavButtonStyle}" ToolTipService.ToolTip="뒤로 (Alt+←)">
                 <StackPanel Orientation="Horizontal" Spacing="6">
@@ -84,7 +85,13 @@
                     </MenuFlyout>
                 </DropDownButton.Flyout>
             </DropDownButton>
-            <Button Grid.Column="6" VerticalAlignment="Center" Click="DefaultApp_Click" ToolTipService.ToolTip="이 앱으로 열 파일 형식 고르기">
+            <Button x:Name="CompressButton" Grid.Column="6" Margin="0,0,4,0" VerticalAlignment="Center" Click="Compress_Click" ToolTipService.ToolTip="고른 파일·폴더를 압축 파일로 만들기">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <FontIcon FontSize="14" Glyph="&#xF012;" />
+                    <TextBlock Text="압축하기" />
+                </StackPanel>
+            </Button>
+            <Button Grid.Column="7" VerticalAlignment="Center" Click="DefaultApp_Click" ToolTipService.ToolTip="이 앱으로 열 파일 형식 고르기">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                     <FontIcon FontSize="14" Glyph="&#xE713;" />
                     <TextBlock Text="파일 연결" />
@@ -129,8 +136,9 @@
                 ContainerContentChanging="Items_ContainerContentChanging"
                 DoubleTapped="Items_DoubleTapped"
                 IsItemClickEnabled="False"
+                ContextRequested="Items_ContextRequested"
                 KeyDown="Items_KeyDown"
-                SelectionMode="Single">
+                SelectionMode="Extended">
                 <GridView.ItemTemplate>
                     <DataTemplate x:DataType="models:FileEntry">
                         <StackPanel Width="112" Padding="4" Spacing="4" ToolTipService.ToolTip="{x:Bind Name}">
@@ -185,8 +193,9 @@
                     Grid.Row="1"
                     ContainerContentChanging="Items_ContainerContentChanging"
                     DoubleTapped="Items_DoubleTapped"
+                    ContextRequested="Items_ContextRequested"
                     KeyDown="Items_KeyDown"
-                    SelectionMode="Single">
+                    SelectionMode="Extended">
                     <ListView.ItemContainerStyle>
                         <Style TargetType="ListViewItem">
                             <Setter Property="MinHeight" Value="30" />

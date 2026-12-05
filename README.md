@@ -98,7 +98,16 @@ zip, 7z, rar, tar, gz, bz2, xz, zst, cbz/cbr/cb7(만화책)을 [SharpCompress](h
 - 이미지는 **압축을 풀지 않고** 메모리에서 바로 보여줘요. 뷰어에서 ←/→로 같은 폴더의 다음 그림으로 넘어가고, Esc를 누르면 압축 목록으로 돌아와요.
 - PDF, 문서, 동영상 같은 다른 파일은 그 파일 하나만 임시 폴더에 꺼내서 열어요.
 - "압축 풀기"로 전체를 압축 파일 옆 폴더에 풀 수 있어요. 한국어 Windows에서 만든 zip(CP949 파일 이름)도 깨지지 않아요.
-- 암호가 걸린 파일은 아직 열 수 없어요.
+- 암호가 걸린 파일은 목록에서 바로 열 수는 없지만, "압축 풀기"를 누르면 암호를 물어보고 풀어 줘요.
+
+### 압축하기·풀기 (7-Zip)
+
+앱에 [7-Zip](https://www.7-zip.org/) 명령줄 도구(7za.exe, LGPL)를 같이 넣어서 압축을 만들고 풀어요.
+
+- 탐색기 화면에서 파일·폴더를 고르고(Ctrl·Shift로 여러 개) 툴바의 **압축하기**나 오른쪽 클릭 메뉴의 **압축하기…**를 누르세요.
+- 형식은 7z, zip, tar, tar.gz, tar.xz 중에 고르고, 압축 수준(저장~최고), 분할 크기(예: 700 MB, 4092 MB, 직접 입력), 암호를 정할 수 있어요. 7z는 파일 이름까지 숨길 수 있고, zip 암호는 AES-256이에요.
+- 압축 파일을 오른쪽 클릭하면 **"이름" 폴더에 풀기**와 **여기에 풀기**가 나와요. 암호가 걸려 있으면 암호를 물어보고, 분할 압축(.7z.001)과 tar.gz도 한 번에 풀어요. rar·zst는 SharpCompress로 풀어요.
+- 진행률 창에서 언제든 취소할 수 있고, 취소하면 만들다 만 파일은 지워요.
 
 ## 동영상·음악
 
@@ -143,6 +152,7 @@ mp4, mov, mkv, webm, avi, wmv, ts, 3gp 등 동영상과 mp3, m4a, wav, flac, ogg
 Visual Studio 2026(“WinUI 애플리케이션 개발” 워크로드) 또는 .NET 10 SDK와 C++ 빌드 도구가 필요해요.
 
 ```powershell
+./build/fetch-7za.ps1   # 7za.exe를 third_party/7za에 받아 둬요 (처음 한 번)
 dotnet publish src/Preview/Preview.csproj -c Release -r win-x64 -p:Platform=x64 -o out/win-x64
 ```
 

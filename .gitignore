@@ -5,3 +5,4 @@ out/
 *.user
 *.suo
 *.binlog
+third_party/7za/

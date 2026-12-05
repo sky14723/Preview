@@ -19,6 +19,12 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
+      - name: Fetch 7-Zip (7za.exe)
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: ./build/fetch-7za.ps1
+
       - name: Publish (Native AOT, self-contained)
         run: dotnet publish src/Preview/Preview.csproj -c Release -r win-${{ matrix.arch }} -p:Platform=${{ matrix.arch }} -o out/win-${{ matrix.arch }}
 

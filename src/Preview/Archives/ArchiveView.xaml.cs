@@ -243,6 +243,13 @@ public sealed partial class ArchiveView : UserControl
     private async void ExtractAll_Click(object sender, RoutedEventArgs e)
     {
         if (_path is not { } archive) return;
+        if (SevenZip.CanExtract(archive))
+        {
+            // 7-Zip handles passwords and split archives; it shows its own progress dialog.
+            await ArchiveTasks.ExtractAsync(XamlRoot, archive, intoFolder: true, reveal: true);
+            return;
+        }
+
         string name = Path.GetFileNameWithoutExtension(archive);
         if (name.EndsWith(".tar", StringComparison.OrdinalIgnoreCase)) name = name[..^4];
         string parent = Path.GetDirectoryName(archive)!;

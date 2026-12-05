@@ -362,6 +362,86 @@ public sealed partial class FileBrowserView : UserControl
 
     private void ViewDetails_Click(object sender, RoutedEventArgs e) => SetDetails(true);
 
+    // ---- Compress / extract ---------------------------------------------
+
+    private List<FileEntry> SelectedEntries() => ActiveList.SelectedItems.OfType<FileEntry>().ToList();
+
+    private void Compress_Click(object sender, RoutedEventArgs e) => _ = CompressSelectedAsync();
+
+    private async Task CompressSelectedAsync()
+    {
+        var entries = SelectedEntries();
+        if (entries.Count == 0)
+        {
+            StatusText.Text = "압축할 파일이나 폴더를 먼저 고르세요. Ctrl이나 Shift를 누른 채 클릭하면 여러 개를 고를 수 있어요.";
+            return;
+        }
+
+        string? folder = _current;
+        string? archive = await Archives.ArchiveTasks.CompressAsync(XamlRoot, entries.Select(x => x.FullPath).ToList());
+        if (archive is null) return;
+        StatusText.Text = $"{Path.GetFileName(archive)}을(를) 만들었어요.";
+        if (folder is not null && _current is not null && SamePath(folder, _current)) _ = LoadItemsAsync(_current, archive);
+    }
+
+    private async Task ExtractSelectedAsync(bool intoFolder)
+    {
+        string? folder = _current;
+        string? last = null;
+        foreach (var entry in SelectedEntries().Where(x => !x.IsFolder && Archives.ArchiveStore.IsArchive(x.FullPath)))
+        {
+            last = await Archives.ArchiveTasks.ExtractAsync(XamlRoot, entry.FullPath, intoFolder, reveal: false) ?? last;
+        }
+
+        if (last is null) return;
+        StatusText.Text = "압축을 풀었어요.";
+        if (folder is not null && _current is not null && SamePath(folder, _current)) _ = LoadItemsAsync(_current, intoFolder ? last : null);
+    }
+
+    private void Items_ContextRequested(UIElement sender, ContextRequestedEventArgs args)
+    {
+        // Right-clicking an item that isn't selected selects just that item, as in Explorer.
+        if ((args.OriginalSource as FrameworkElement)?.DataContext is FileEntry clicked && !ActiveList.SelectedItems.Contains(clicked))
+        {
+            ActiveList.SelectedItems.Clear();
+            ActiveList.SelectedItem = clicked;
+        }
+
+        var entries = SelectedEntries();
+        if (entries.Count == 0) return;
+
+        var menu = new MenuFlyout();
+        if (entries.Count == 1)
+        {
+            var open = new MenuFlyoutItem { Text = "열기", Icon = new FontIcon { Glyph = "\uE8E5" } };
+            var target = entries[0];
+            open.Click += (_, _) => Open(target);
+            menu.Items.Add(open);
+            menu.Items.Add(new MenuFlyoutSeparator());
+        }
+
+        var compress = new MenuFlyoutItem { Text = "압축하기…", Icon = new FontIcon { Glyph = "\uF012" } };
+        compress.Click += (_, _) => _ = CompressSelectedAsync();
+        menu.Items.Add(compress);
+
+        var archives = entries.Where(x => !x.IsFolder && Archives.ArchiveStore.IsArchive(x.FullPath)).ToList();
+        if (archives.Count > 0)
+        {
+            string name = archives.Count == 1 ? Path.GetFileNameWithoutExtension(archives[0].Name) : "각 압축 파일 이름";
+            if (name.EndsWith(".tar", StringComparison.OrdinalIgnoreCase)) name = name[..^4];
+            var toFolder = new MenuFlyoutItem { Text = $"\"{name}\" 폴더에 풀기", Icon = new FontIcon { Glyph = "\uE8B7" } };
+            toFolder.Click += (_, _) => _ = ExtractSelectedAsync(intoFolder: true);
+            var here = new MenuFlyoutItem { Text = "여기에 풀기", Icon = new FontIcon { Glyph = "\uE896" } };
+            here.Click += (_, _) => _ = ExtractSelectedAsync(intoFolder: false);
+            menu.Items.Add(toFolder);
+            menu.Items.Add(here);
+        }
+
+        if (args.TryGetPosition(sender, out var point)) menu.ShowAt(sender, new Microsoft.UI.Xaml.Controls.Primitives.FlyoutShowOptions { Position = point });
+        else menu.ShowAt((FrameworkElement)sender);
+        args.Handled = true;
+    }
+
     private async void DefaultApp_Click(object sender, RoutedEventArgs e) => await FileAssociationDialog.ShowAsync(XamlRoot);
 
     private static bool SamePath(string a, string b) =>
