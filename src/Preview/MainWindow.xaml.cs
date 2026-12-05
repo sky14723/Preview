@@ -856,6 +856,13 @@ public sealed partial class MainWindow : Window
 
     private void Root_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
     {
+        if (e.Key == VirtualKey.F1)
+        {
+            _ = AboutDialog.ShowAsync(Root.XamlRoot);
+            e.Handled = true;
+            return;
+        }
+
         // Full screen works the same in every viewer.
         bool alt = IsDown(VirtualKey.Menu);
         if ((e.Key == VirtualKey.Enter && alt) || e.Key == VirtualKey.F11)

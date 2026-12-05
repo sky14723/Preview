@@ -35,6 +35,7 @@
   <ItemGroup>
     <Content Include="Assets\*.ico" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\Preview.png" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Licenses\*.txt" CopyToOutputDirectory="PreserveNewest" />
     <!-- 7-Zip command line (LGPL), fetched by build/fetch-7za.ps1 into third_party\7za\<rid>. -->
     <Content Include="..\..\third_party\7za\$(RuntimeIdentifier)\7za.exe" Link="7za.exe" CopyToOutputDirectory="PreserveNewest" Condition="'$(RuntimeIdentifier)' != '' And Exists('..\..\third_party\7za\$(RuntimeIdentifier)\7za.exe')" />
     <Content Include="..\..\third_party\7za\License.txt" Link="7-Zip-License.txt" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\third_party\7za\License.txt')" />

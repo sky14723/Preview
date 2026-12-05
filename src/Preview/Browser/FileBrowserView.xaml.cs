@@ -460,6 +460,8 @@ public sealed partial class FileBrowserView : UserControl
 
     private async void CheckUpdate_Click(object sender, RoutedEventArgs e) => await Update.UpdateDialog.CheckAsync(XamlRoot, manual: true);
 
+    private async void About_Click(object sender, RoutedEventArgs e) => await AboutDialog.ShowAsync(XamlRoot);
+
     private async void DefaultApp_Click(object sender, RoutedEventArgs e) => await FileAssociationDialog.ShowAsync(XamlRoot);
 
     private static bool SamePath(string a, string b) =>

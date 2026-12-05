@@ -182,6 +182,20 @@ mp4, mov, mkv, webm, avi, wmv, ts, 3gp 등 동영상과 mp3, m4a, wav, flac, ogg
 - 오류 안내는 메시지 상자 대신 **Windows 기본 오류 창**(작업 대화 상자)으로 떠요. "미리보기 앱에 문제가 있어서 프로그램을 종료해야 합니다." 같은 안내와 [계속 사용] [다시 시작] [오류 내용 보기] 버튼이 나와요. **오류 내용 보기**를 누르면 오류 기록(crash.log)이 메모장 같은 기본 텍스트 앱으로 열리고(.log 기본 앱이 미리보기 자신이거나 정해져 있지 않으면 Windows 앱 선택 창), 오류 창은 그대로 남아요. 감시 프로그램과 업데이트 프로그램도 같은 창을 써요.
 - 기록은 `%LOCALAPPDATA%\Preview\crash.log`, `diagnostics.log`에 남아요.
 
+## 프로그램 정보와 라이선스
+
+어느 화면에서든 **F1**(또는 탐색기의 더 보기 → 프로그램 정보)을 누르면 버전, GitHub 링크, 업데이트 확인과 함께 사용한 오픈 소스 목록이 나와요. 각 항목의 '라이선스 보기'로 전문을 볼 수 있고, 같은 파일이 설치 폴더의 `Licenses` 폴더에도 들어 있어요.
+
+| 구성 요소 | 라이선스 |
+| --- | --- |
+| Windows App SDK (WinUI 3), Win2D, .NET | MIT |
+| SharpCompress, Html Agility Pack | MIT |
+| Markdig | BSD 2-Clause |
+| PDFium | BSD 3-Clause |
+| 7-Zip (7za.exe) | GNU LGPL |
+
+FFmpeg는 함께 배포하지 않고, PC에 설치된 것이 있을 때만 불러서 써요.
+
 ## 설치와 업데이트
 
 - **설치:** Releases의 `Preview-<버전>-win-x64-setup.exe`(ARM PC는 `win-arm64`)를 실행하세요. 관리자 권한 없이 `%LOCALAPPDATA%\Programs\Preview`에 설치되고, 시작 메뉴에 "미리보기"가 생겨요. 한국어 Windows에서는 설치·제거 화면도 "미리보기 설치", "미리보기 제거"로 나와요. 제거하면 파일 연결도 같이 지워요.
