@@ -8,6 +8,7 @@
     xmlns:editor="using:Preview.Editor"
     xmlns:models="using:Preview.Models"
     xmlns:pdf="using:Preview.Pdf"
+    xmlns:slides="using:Preview.Documents.Slides"
     xmlns:text="using:Preview.Text"
     xmlns:viewer="using:Preview.Viewer">
 
@@ -26,6 +27,8 @@
         <text:TextView x:Name="TextViewer" Visibility="Collapsed" />
 
         <docs:DocumentView x:Name="DocViewer" Visibility="Collapsed" />
+
+        <slides:SlideView x:Name="SlideViewer" Visibility="Collapsed" />
 
         <editor:ImageEditorView x:Name="Editor" Visibility="Collapsed" />
 

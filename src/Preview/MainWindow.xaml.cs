@@ -48,6 +48,7 @@ public sealed partial class MainWindow : Window
             PdfViewer.UseCloseButton();
             TextViewer.UseCloseButton();
             DocViewer.UseCloseButton();
+            SlideViewer.UseCloseButton();
         }
 
         ThumbList.ItemsSource = _thumbs;
@@ -57,6 +58,12 @@ public sealed partial class MainWindow : Window
         PdfViewer.BackRequested += (_, _) => BackToBrowserFrom(PdfViewer.FilePath);
         TextViewer.BackRequested += (_, _) => BackToBrowserFrom(TextViewer.FilePath);
         DocViewer.BackRequested += (_, _) => BackToBrowserFrom(DocViewer.FilePath);
+        SlideViewer.BackRequested += (_, _) => BackToBrowserFrom(SlideViewer.FilePath);
+        SlideViewer.WindowsPreviewRequested += async (_, path) =>
+        {
+            ShowPanel(DocViewer);
+            await DocViewer.OpenAsync(path);
+        };
         Editor.OwnerWindow = AppWindow.Id;
         Editor.CloseRequested += (_, saved) => _ = LeaveEditorAsync(saved);
         DocViewer.AttachWindow(Microsoft.UI.Win32Interop.GetWindowFromWindowId(AppWindow.Id));
@@ -69,6 +76,7 @@ public sealed partial class MainWindow : Window
             _justOpened = null;
             _cache.Clear();
             DocViewer.Close();
+            SlideViewer.Close();
             PdfViewer.Close();
         };
     }
@@ -93,7 +101,7 @@ public sealed partial class MainWindow : Window
     /// <summary>Shows one of the four screens and releases whatever the others were holding.</summary>
     private void ShowPanel(UIElement panel)
     {
-        foreach (UIElement p in (UIElement[])[Browser, ViewerPanel, PdfViewer, TextViewer, DocViewer, Editor])
+        foreach (UIElement p in (UIElement[])[Browser, ViewerPanel, PdfViewer, TextViewer, DocViewer, SlideViewer, Editor])
         {
             p.Visibility = ReferenceEquals(p, panel) ? Visibility.Visible : Visibility.Collapsed;
         }
@@ -101,6 +109,7 @@ public sealed partial class MainWindow : Window
         if (!ReferenceEquals(panel, PdfViewer)) PdfViewer.Close();
         if (!ReferenceEquals(panel, TextViewer)) TextViewer.Close();
         if (!ReferenceEquals(panel, DocViewer)) DocViewer.Close();
+        if (!ReferenceEquals(panel, SlideViewer)) SlideViewer.Close();
         if (!ReferenceEquals(panel, Editor)) Editor.Reset();
         if (!ReferenceEquals(panel, ViewerPanel))
         {
@@ -120,6 +129,7 @@ public sealed partial class MainWindow : Window
         else if (PdfViewer.Visibility == Visibility.Visible) PdfViewer.FocusContent();
         else if (TextViewer.Visibility == Visibility.Visible) TextViewer.FocusContent();
         else if (DocViewer.Visibility == Visibility.Visible) DocViewer.FocusContent();
+        else if (SlideViewer.Visibility == Visibility.Visible) SlideViewer.FocusContent();
         else if (IsViewerVisible) Viewer.FocusContent();
     });
 
@@ -208,6 +218,13 @@ public sealed partial class MainWindow : Window
                 ShowPanel(TextViewer);
                 Title = $"{Path.GetFileName(path)} - {AppName}";
                 await TextViewer.OpenAsync(path);
+                return;
+            case FileKind.Document when Documents.Slides.SlideView.CanOpen(path):
+                ShowPanel(SlideViewer);
+                Title = $"{Path.GetFileName(path)} - {AppName}";
+                if (await SlideViewer.OpenAsync(path)) return;
+                ShowPanel(DocViewer);
+                await DocViewer.OpenAsync(path);
                 return;
             case FileKind.Document:
                 ShowPanel(DocViewer);
@@ -467,6 +484,7 @@ public sealed partial class MainWindow : Window
         if (PdfViewer.Visibility == Visibility.Visible) { PdfViewer.HandleKey(e); return; }
         if (TextViewer.Visibility == Visibility.Visible) { TextViewer.HandleKey(e); return; }
         if (DocViewer.Visibility == Visibility.Visible) { DocViewer.HandleKey(e); return; }
+        if (SlideViewer.Visibility == Visibility.Visible) { SlideViewer.HandleKey(e); return; }
         if (!IsViewerVisible) return;
 
         bool ctrl = IsDown(VirtualKey.Control);
