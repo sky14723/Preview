@@ -17,7 +17,7 @@
             Grid.Row="0"
             HorizontalAlignment="Left"
             Background="Transparent"
-            DefaultLabelPosition="Right"
+            DefaultLabelPosition="Bottom"
             IsDynamicOverflowEnabled="True"
             OverflowButtonVisibility="Auto">
             <AppBarButton Click="Close_Click" Label="편집 끝내기" ToolTipService.ToolTip="편집 끝내기 (Esc)">

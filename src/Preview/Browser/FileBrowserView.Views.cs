@@ -126,6 +126,7 @@ public sealed partial class FileBrowserView
         }
 
         RefreshThumbnails();
+        SyncSizeSlider();
         if (save) SaveViewSettings();
     }
 
@@ -227,6 +228,7 @@ public sealed partial class FileBrowserView
         else
         {
             RefreshThumbnails();
+            SyncSizeSlider();
             SaveViewSettings();
         }
     }
@@ -315,7 +317,6 @@ public sealed partial class FileBrowserView
     private void Items_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (!ReferenceEquals(sender, ActiveList)) return;
-        int selected = ActiveList.SelectedItems.Count;
-        StatusText.Text = selected > 1 ? $"항목 {_items.Count:N0}개 중 {selected:N0}개 선택" : $"항목 {_items.Count:N0}개";
+        UpdateSelectionInfo();
     }
 }

@@ -67,6 +67,10 @@ public sealed partial class MainWindow : Window
         ThumbList.ItemsSource = _thumbs;
         Viewer.ZoomChanged += (_, _) => UpdateStatus();
         Browser.FileOpenRequested += (_, path) => OpenInNewWindow(path);
+        Browser.EditRequested += (_, path) =>
+        {
+            if (!App.LaunchViewerProcess(path, edit: true)) _ = OpenForEditAsync(path);
+        };
         Browser.OwnerWindow = Microsoft.UI.Win32Interop.GetWindowFromWindowId(AppWindow.Id);
         TextViewer.OwnerWindow = Browser.OwnerWindow;
         // Unsaved text edits: ask before the window closes.
@@ -882,6 +886,14 @@ public sealed partial class MainWindow : Window
         Browser.Visibility != Visibility.Visible && Editor.Visibility != Visibility.Visible && ArchiveViewer.Visibility != Visibility.Visible;
 
     // ---- Toolbar ----------------------------------------------------------
+
+    /// <summary>"Preview.exe --viewer &lt;file&gt; --edit": open straight into the image editor or text edit mode.</summary>
+    internal async Task OpenForEditAsync(string path)
+    {
+        await OpenPathAsync(path);
+        if (TextViewer.Visibility == Visibility.Visible) await TextViewer.BeginEditAsync();
+        else await EditCurrentAsync();
+    }
 
     private async Task EditCurrentAsync()
     {

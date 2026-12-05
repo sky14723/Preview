@@ -42,6 +42,7 @@ public sealed partial class FileBrowserView : UserControl
         try
         {
             InitializeViews();
+            InitializeToolbar();
         }
         catch (Exception ex)
         {
@@ -51,12 +52,14 @@ public sealed partial class FileBrowserView : UserControl
 
         try
         {
-            UpdateMenuItem.Text = $"업데이트… (현재 {Update.UpdateService.CurrentText})";
+            UpdateMenuItem.Label = $"업데이트… (현재 {Update.UpdateService.CurrentText})";
         }
         catch (Exception ex)
         {
             CrashLog.Write(ex);
         }
+
+        _ready = true;
     }
 
     /// <summary>Raised when the user opens a file this app can show (e.g. an image).</summary>
@@ -106,7 +109,9 @@ public sealed partial class FileBrowserView : UserControl
         try
         {
             bool showAll = _showAll;
-            entries = await Task.Run(() => Enumerate(folder, showAll));
+            var sortKey = _sortKey;
+            bool descending = _sortDescending;
+            entries = await Task.Run(() => Enumerate(folder, showAll, sortKey, descending));
         }
         catch (Exception ex)
         {
@@ -119,7 +124,8 @@ public sealed partial class FileBrowserView : UserControl
         _items = new ObservableCollection<FileEntry>(entries);
         IconView.ItemsSource = _items;
         DetailsView.ItemsSource = _items;
-        StatusText.Text = error ?? $"항목 {entries.Count:N0}개";
+        StatusText.Text = error ?? string.Empty;
+        UpdateSelectionInfo();
         EmptyText.Visibility = entries.Count == 0 && error is null ? Visibility.Visible : Visibility.Collapsed;
 
         if (select is not null && entries.FirstOrDefault(e => SamePath(e.FullPath, select)) is { } selected)
@@ -129,7 +135,7 @@ public sealed partial class FileBrowserView : UserControl
         }
     }
 
-    private static List<FileEntry> Enumerate(string folder, bool showAll)
+    private static List<FileEntry> Enumerate(string folder, bool showAll, SortKey sortKey, bool descending)
     {
         var dir = new DirectoryInfo(folder);
         var options = new EnumerationOptions
@@ -144,8 +150,18 @@ public sealed partial class FileBrowserView : UserControl
             .Where(f => showAll || FileKinds.IsPreviewable(f.Name))
             .Select(FileEntry.ForFile)
             .ToList();
-        folders.Sort((a, b) => Native.StrCmpLogicalW(a.Name, b.Name));
-        files.Sort((a, b) => Native.StrCmpLogicalW(a.Name, b.Name));
+        Comparison<FileEntry> byName = (a, b) => Native.StrCmpLogicalW(a.Name, b.Name);
+        Comparison<FileEntry> compare = sortKey switch
+        {
+            SortKey.Modified => (a, b) => a.Modified.CompareTo(b.Modified) is var c and not 0 ? c : byName(a, b),
+            SortKey.Size => (a, b) => a.Size.CompareTo(b.Size) is var c and not 0 ? c : byName(a, b),
+            SortKey.Type => (a, b) => string.Compare(a.TypeName, b.TypeName, StringComparison.CurrentCultureIgnoreCase) is var c and not 0 ? c : byName(a, b),
+            _ => byName,
+        };
+        Comparison<FileEntry> ordered = descending ? (a, b) => compare(b, a) : compare;
+        // Folders always come first, as in Explorer.
+        folders.Sort(sortKey is SortKey.Size or SortKey.Type ? byName : ordered);
+        files.Sort(ordered);
         folders.AddRange(files);
         return folders;
     }
@@ -372,7 +388,7 @@ public sealed partial class FileBrowserView : UserControl
 
     private void ShowAll_Click(object sender, RoutedEventArgs e)
     {
-        _showAll = ShowAllMenuItem.IsChecked;
+        _showAll = ShowAllMenuItem.IsChecked == true;
         Refresh();
     }
 

@@ -209,6 +209,9 @@ public sealed partial class TextView : UserControl
         else await StopEditingAsync();
     }
 
+    /// <summary>Switches to edit mode (used by "편집하기" in the file list).</summary>
+    public Task BeginEditAsync() => StartEditingAsync();
+
     private async Task StartEditingAsync()
     {
         if (_editing || _content is null || _path is null) return;

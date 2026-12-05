@@ -18,7 +18,9 @@ public partial class App : Application
     public const string ViewerArgument = "--viewer";
 
     /// <summary>Starts a viewer window for <paramref name="path"/> as a new process. False if that failed.</summary>
-    public static bool LaunchViewerProcess(string path)
+    public const string EditArgument = "--edit";
+
+    public static bool LaunchViewerProcess(string path, bool edit = false)
     {
         try
         {
@@ -26,6 +28,7 @@ public partial class App : Application
             var psi = new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = false };
             psi.ArgumentList.Add(ViewerArgument);
             psi.ArgumentList.Add(path);
+            if (edit) psi.ArgumentList.Add(EditArgument);
             using var process = System.Diagnostics.Process.Start(psi);
             if (process is null) return false;
             Native.AllowSetForegroundWindow(process.Id);
@@ -86,7 +89,8 @@ public partial class App : Application
         // go straight to the viewer. Otherwise start in the explorer-style browser.
         if (viewerProcess)
         {
-            _ = _window.OpenPathAsync(commandLine[2]);
+            if (commandLine.Length > 3 && commandLine[3] == EditArgument) _ = _window.OpenForEditAsync(commandLine[2]);
+            else _ = _window.OpenPathAsync(commandLine[2]);
         }
         else if (commandLine.Length > 1)
         {

@@ -17,7 +17,7 @@
             Grid.Row="0"
             HorizontalAlignment="Left"
             Background="Transparent"
-            DefaultLabelPosition="Right"
+            DefaultLabelPosition="Bottom"
             IsDynamicOverflowEnabled="True"
             OverflowButtonVisibility="Auto">
             <AppBarButton x:Name="BackButton" Click="Back_Click" Label="목록으로" ToolTipService.ToolTip="목록으로 (Esc)">
