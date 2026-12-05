@@ -458,7 +458,7 @@ public static class Paginator
                         h = Math.Max(h, SlideRenderer.MeasureText(rc, CellBody(cell), cw) + (CellInsetY * 2));
                     }
 
-                    c += cell.Merged ? 1 : span;
+                    c += span;
                 }
 
                 heights.Add(Math.Max(h, 12));
@@ -486,10 +486,7 @@ public static class Paginator
                         });
 
                         // The table drawer walks one cell per grid column: fill the spanned ones.
-                        if (!cell.Merged)
-                        {
-                            for (int k = 1; k < cell.GridSpan; k++) row.Cells.Add(new TableCell { Merged = true });
-                        }
+                        for (int k = 1; k < cell.GridSpan; k++) row.Cells.Add(new TableCell { Merged = true });
                     }
 
                     element.Rows.Add(row);
