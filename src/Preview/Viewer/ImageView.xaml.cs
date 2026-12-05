@@ -168,6 +168,7 @@ public sealed partial class ImageView : UserControl
 
     private void Surface_PointerPressed(object sender, PointerRoutedEventArgs e)
     {
+        Surface.Focus(FocusState.Pointer);
         var point = e.GetCurrentPoint(Surface);
         if (!point.Properties.IsLeftButtonPressed || _bitmap is null) return;
         _dragging = true;
@@ -212,4 +213,7 @@ public sealed partial class ImageView : UserControl
         if (_fit) ZoomAt(1.0, e.GetPosition(Surface)); else FitToWindow();
         e.Handled = true;
     }
+
+    /// <summary>Gives keyboard focus to this screen so its shortcuts work right away.</summary>
+    public void FocusContent() => Surface.Focus(FocusState.Programmatic);
 }

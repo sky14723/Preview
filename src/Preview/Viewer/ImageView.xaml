@@ -7,6 +7,8 @@
     <Grid Background="{ThemeResource SolidBackgroundFillColorTertiaryBrush}">
         <canvas:CanvasControl
             x:Name="Surface"
+            IsTabStop="True"
+            UseSystemFocusVisuals="False"
             UseSharedDevice="True"
             Draw="Surface_Draw"
             PointerPressed="Surface_PointerPressed"

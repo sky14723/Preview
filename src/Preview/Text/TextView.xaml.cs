@@ -61,7 +61,8 @@ public sealed partial class TextView : UserControl
         Editor.Text = string.Empty;
     }
 
-    private void Root_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
+    /// <summary>Called by the window for every key press while this screen is showing.</summary>
+    public void HandleKey(KeyRoutedEventArgs e)
     {
         bool ctrl = InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control).HasFlag(CoreVirtualKeyStates.Down);
         switch (e.Key)
@@ -92,4 +93,7 @@ public sealed partial class TextView : UserControl
     private void FontSmaller_Click(object sender, RoutedEventArgs e) => ChangeFontSize(-2);
 
     private void FontLarger_Click(object sender, RoutedEventArgs e) => ChangeFontSize(2);
+
+    /// <summary>Gives keyboard focus to this screen so its shortcuts work right away.</summary>
+    public void FocusContent() => Editor.Focus(FocusState.Programmatic);
 }

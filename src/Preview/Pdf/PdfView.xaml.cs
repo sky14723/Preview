@@ -30,6 +30,9 @@ public sealed partial class PdfView : UserControl
 
     private readonly HashSet<int> _realized = [];
     private ObservableCollection<PdfPageItem> _pages = [];
+    private ObservableCollection<PdfThumbItem> _thumbs = [];
+    private const double ThumbWidth = 130;
+    private bool _syncingThumbs;
     private double[] _tops = [];
     private PdfDocument? _doc;
     private string? _path;
@@ -110,6 +113,10 @@ public sealed partial class PdfView : UserControl
         _fit = FitMode.Width;
         ApplyFit();
         Pages.ItemsSource = _pages;
+        _thumbs = new ObservableCollection<PdfThumbItem>(_doc.PageSizes.Select((sz, i) =>
+            new PdfThumbItem(i, ThumbWidth, Math.Round(ThumbWidth * sz.Height / Math.Max(1, sz.Width)))));
+        ThumbList.ItemsSource = _thumbs;
+        SyncThumbSelection(0);
         Scroller.ChangeView(0, 0, null, true);
         Scroller.Focus(FocusState.Programmatic);
     }
@@ -126,6 +133,8 @@ public sealed partial class PdfView : UserControl
         SearchStatus.Text = string.Empty;
 
         Pages.ItemsSource = null;
+        ThumbList.ItemsSource = null;
+        _thumbs = [];
         _realized.Clear();
         _pages = [];
         _tops = [];
@@ -237,10 +246,10 @@ public sealed partial class PdfView : UserControl
 
     private void Scroller_ViewChanged(object? sender, ScrollViewerViewChangedEventArgs e)
     {
-        if (PageBox.FocusState == FocusState.Unfocused && _tops.Length > 0)
-        {
-            PageBox.Text = (CurrentPageIndex() + 1).ToString();
-        }
+        if (_tops.Length == 0) return;
+        int current = CurrentPageIndex();
+        if (PageBox.FocusState == FocusState.Unfocused) PageBox.Text = (current + 1).ToString();
+        if (!e.IsIntermediate) SyncThumbSelection(current);
     }
 
     private void Scroller_PointerWheelChanged(object sender, PointerRoutedEventArgs e)
@@ -316,6 +325,67 @@ public sealed partial class PdfView : UserControl
         bitmap.Invalidate();
         page.Image = bitmap;
         page.RenderedScale = scale;
+    }
+
+    // ---- Page list --------------------------------------------------------
+
+    private void SyncThumbSelection(int index)
+    {
+        if (index < 0 || index >= _thumbs.Count || ThumbList.SelectedIndex == index) return;
+        _syncingThumbs = true;
+        ThumbList.SelectedIndex = index;
+        ThumbList.ScrollIntoView(_thumbs[index]);
+        _syncingThumbs = false;
+    }
+
+    private void ThumbList_ItemClick(object sender, ItemClickEventArgs e)
+    {
+        if (!_syncingThumbs && e.ClickedItem is PdfThumbItem item) GoToPage(item.Index);
+    }
+
+    private void ThumbList_ContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
+    {
+        if (args.Item is not PdfThumbItem item) return;
+        if (args.InRecycleQueue)
+        {
+            item.Version++;
+            item.Image = null;
+            return;
+        }
+
+        if (item.Image is null && !item.IsLoading) _ = RenderThumbAsync(item);
+    }
+
+    private async Task RenderThumbAsync(PdfThumbItem item)
+    {
+        var doc = _doc;
+        if (doc is null) return;
+        item.IsLoading = true;
+        int version = ++item.Version;
+        double scale = RasterScale;
+        int w = Math.Max(1, (int)Math.Round(item.Width * scale));
+        int h = Math.Max(1, (int)Math.Round(item.Height * scale));
+        try
+        {
+            byte[] pixels = await Task.Run(() => doc.RenderPage(item.Index, w, h, null, null));
+            if (item.Version != version || !ReferenceEquals(doc, _doc)) return;
+            var bitmap = new WriteableBitmap(w, h);
+            using (var stream = bitmap.PixelBuffer.AsStream()) stream.Write(pixels, 0, pixels.Length);
+            bitmap.Invalidate();
+            item.Image = bitmap;
+        }
+        catch (Exception)
+        {
+        }
+        finally
+        {
+            item.IsLoading = false;
+        }
+    }
+
+    private void ThumbToggle_Click(object sender, RoutedEventArgs e)
+    {
+        ThumbList.Visibility = ThumbToggle.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
     }
 
     // ---- Search -----------------------------------------------------------
@@ -446,7 +516,8 @@ public sealed partial class PdfView : UserControl
 
     // ---- Keyboard & buttons -----------------------------------------------
 
-    private void Root_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
+    /// <summary>Called by the window for every key press while this screen is showing.</summary>
+    public void HandleKey(KeyRoutedEventArgs e)
     {
         bool ctrl = IsDown(VirtualKey.Control);
         switch (e.Key)
@@ -529,4 +600,7 @@ public sealed partial class PdfView : UserControl
     private void FindPrev_Click(object sender, RoutedEventArgs e) => _ = FindAsync(backwards: true);
 
     private void CloseSearch_Click(object sender, RoutedEventArgs e) => CloseSearch();
+
+    /// <summary>Gives keyboard focus to this screen so its shortcuts work right away.</summary>
+    public void FocusContent() => Scroller.Focus(FocusState.Programmatic);
 }

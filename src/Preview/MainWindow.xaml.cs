@@ -108,7 +108,19 @@ public sealed partial class MainWindow : Window
             Viewer.ShowMessage(string.Empty);
             _cache.Clear();
         }
+
+        FocusVisiblePanel();
     }
+
+    /// <summary>Puts keyboard focus inside the screen that is showing, once layout has run.</summary>
+    private void FocusVisiblePanel() => DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+    {
+        if (Editor.Visibility == Visibility.Visible) Editor.FocusContent();
+        else if (PdfViewer.Visibility == Visibility.Visible) PdfViewer.FocusContent();
+        else if (TextViewer.Visibility == Visibility.Visible) TextViewer.FocusContent();
+        else if (DocViewer.Visibility == Visibility.Visible) DocViewer.FocusContent();
+        else if (IsViewerVisible) Viewer.FocusContent();
+    });
 
     private void BackToBrowserFrom(string? file)
     {
@@ -143,6 +155,12 @@ public sealed partial class MainWindow : Window
 
     private void OnActivated(object sender, Microsoft.UI.Xaml.WindowActivatedEventArgs args)
     {
+        if (args.WindowActivationState != Microsoft.UI.Xaml.WindowActivationState.Deactivated
+            && Root.XamlRoot is { } root && FocusManager.GetFocusedElement(root) is null)
+        {
+            FocusVisiblePanel();
+        }
+
         if (args.WindowActivationState == Microsoft.UI.Xaml.WindowActivationState.Deactivated || _justOpened is not { } recent) return;
         if (DateTime.UtcNow - _justOpenedAt < TimeSpan.FromMilliseconds(800))
         {
@@ -442,6 +460,12 @@ public sealed partial class MainWindow : Window
 
     private void Root_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
     {
+        // Every screen's shortcuts are handled here, at the top of the window, so they work
+        // wherever focus happens to be (a toolbar button, the canvas, or nothing at all).
+        if (Editor.Visibility == Visibility.Visible) { Editor.HandleKey(e); return; }
+        if (PdfViewer.Visibility == Visibility.Visible) { PdfViewer.HandleKey(e); return; }
+        if (TextViewer.Visibility == Visibility.Visible) { TextViewer.HandleKey(e); return; }
+        if (DocViewer.Visibility == Visibility.Visible) { DocViewer.HandleKey(e); return; }
         if (!IsViewerVisible) return;
 
         bool ctrl = IsDown(VirtualKey.Control);

@@ -1090,10 +1090,11 @@ public sealed partial class ImageEditorView : UserControl
     private static bool IsDown(VirtualKey key) =>
         InputKeyboardSource.GetKeyStateForCurrentThread(key).HasFlag(CoreVirtualKeyStates.Down);
 
-    private void Root_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
+    /// <summary>Called by the window for every key press while this screen is showing.</summary>
+    public void HandleKey(KeyRoutedEventArgs e)
     {
         // Let text boxes and sliders keep their own keys.
-        if (TextInput.FocusState != FocusState.Unfocused) return;
+        if (TextInput.Visibility == Visibility.Visible) return;
         if (FocusManager.GetFocusedElement(XamlRoot) is TextBox or NumberBox) return;
 
         bool ctrl = IsDown(VirtualKey.Control), shift = IsDown(VirtualKey.Shift);
@@ -1190,4 +1191,7 @@ public sealed partial class ImageEditorView : UserControl
     private void ApplyCrop_Click(object sender, RoutedEventArgs e) => ApplyCrop();
 
     private void CancelCrop_Click(object sender, RoutedEventArgs e) => CancelCrop();
+
+    /// <summary>Gives keyboard focus to this screen so its shortcuts work right away.</summary>
+    public void FocusContent() => Surface.Focus(FocusState.Programmatic);
 }

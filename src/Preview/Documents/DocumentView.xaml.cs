@@ -358,7 +358,8 @@ public sealed partial class DocumentView : UserControl
 
     private void Back_Click(object sender, RoutedEventArgs e) => BackRequested?.Invoke(this, EventArgs.Empty);
 
-    private void Root_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
+    /// <summary>Called by the window for every key press while this screen is showing.</summary>
+    public void HandleKey(KeyRoutedEventArgs e)
     {
         if (e.Key == VirtualKey.Escape)
         {
@@ -366,4 +367,7 @@ public sealed partial class DocumentView : UserControl
             e.Handled = true;
         }
     }
+
+    /// <summary>Gives keyboard focus to this screen so its shortcuts work right away.</summary>
+    public void FocusContent() => BackButton.Focus(FocusState.Programmatic);
 }
