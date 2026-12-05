@@ -52,7 +52,7 @@ public sealed partial class FileBrowserView : UserControl
 
         try
         {
-            UpdateMenuItem.Label = $"업데이트… (현재 {Update.UpdateService.CurrentText})";
+            UpdateMenuItem.Text = $"업데이트… (현재 {Update.UpdateService.CurrentText})";
         }
         catch (Exception ex)
         {

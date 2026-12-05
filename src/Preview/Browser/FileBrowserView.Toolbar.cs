@@ -20,6 +20,8 @@ public sealed partial class FileBrowserView
     private bool _syncingSlider;
     private bool _ready;
     private int _previewToken;
+    private double _treeWidth = 260;
+    private double _previewWidth = 300;
 
     /// <summary>"편집하기": the window opens the file for editing in its own window.</summary>
     public event EventHandler<string>? EditRequested;
@@ -32,6 +34,34 @@ public sealed partial class FileBrowserView
             if (key?.GetValue("Sort") is string sort && Enum.TryParse(sort, out SortKey k)) _sortKey = k;
             _sortDescending = key?.GetValue("SortDescending") is int d && d != 0;
             if (key?.GetValue("PreviewPane") is int pane) PreviewPaneToggle.IsChecked = pane != 0;
+            if (key?.GetValue("TreeWidth") is string tw && double.TryParse(tw, System.Globalization.CultureInfo.InvariantCulture, out double t)) _treeWidth = Math.Clamp(t, 120, 900);
+            if (key?.GetValue("PreviewWidth") is string pw && double.TryParse(pw, System.Globalization.CultureInfo.InvariantCulture, out double v)) _previewWidth = Math.Clamp(v, 160, 1200);
+        }
+        catch
+        {
+        }
+
+        TreeColumn.Width = new GridLength(_treeWidth);
+        TreeSplitter.Target = TreeColumn;
+        TreeSplitter.MinSize = 120;
+        TreeSplitter.MaxSize = 900;
+        TreeSplitter.Resized += (_, w) =>
+        {
+            _treeWidth = w;
+            SaveSetting("TreeWidth", w.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        };
+        PreviewSplitter.Target = PreviewColumn;
+        PreviewSplitter.Invert = true;
+        PreviewSplitter.MinSize = 160;
+        PreviewSplitter.MaxSize = 1200;
+        PreviewSplitter.Resized += (_, w) =>
+        {
+            _previewWidth = w;
+            SaveSetting("PreviewWidth", w.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        };
+        try
+        {
+            Windows.ApplicationModel.DataTransfer.Clipboard.ContentChanged += (_, _) => DispatcherQueue.TryEnqueue(UpdateCommandStates);
         }
         catch
         {
@@ -160,8 +190,9 @@ public sealed partial class FileBrowserView
     private void ApplyPreviewPane()
     {
         bool on = PreviewPaneToggle.IsChecked == true;
-        PreviewColumn.Width = new GridLength(on ? 300 : 0);
+        PreviewColumn.Width = new GridLength(on ? _previewWidth : 0);
         PreviewPane.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        PreviewSplitter.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void UpdateSelectionInfo()
@@ -171,7 +202,27 @@ public sealed partial class FileBrowserView
         long bytes = selected.Where(x => !x.IsFolder).Sum(x => x.Size);
         SelectionText.Text = selected.Count == 0 ? string.Empty : $"{selected.Count:N0}개 개체 선택 ({FormatSize(bytes)})";
         ImageInfoText.Text = string.Empty;
+        UpdateCommandStates(selected);
         _ = ShowPreviewAsync(selected.Count == 1 ? selected[0] : null);
+    }
+
+    private void UpdateCommandStates() => UpdateCommandStates(SelectedEntries());
+
+    /// <summary>Buttons that need a selection are greyed out when nothing is selected.</summary>
+    private void UpdateCommandStates(List<FileEntry> selected)
+    {
+        bool any = selected.Count > 0;
+        OpenButton.IsEnabled = any;
+        CopyButton.IsEnabled = any;
+        CutButton.IsEnabled = any;
+        DeleteButton.IsEnabled = any;
+        CompressButton.IsEnabled = any;
+        RenameButton.IsEnabled = selected.Count == 1;
+        EditButton.IsEnabled = selected.Count == 1 && !selected[0].IsFolder;
+        bool rotatable = selected.Any(x => !x.IsFolder && (s_orientationFormats.Contains(Path.GetExtension(x.FullPath)) || s_pixelFormats.Contains(Path.GetExtension(x.FullPath))));
+        RotateLeftButton.IsEnabled = rotatable;
+        RotateRightButton.IsEnabled = rotatable;
+        PasteButton.IsEnabled = ClipboardHasFiles();
     }
 
     private static string FormatSize(long bytes) => bytes switch
