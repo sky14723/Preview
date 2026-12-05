@@ -274,7 +274,7 @@ public static class Paginator
     }
 
     /// <summary>Cuts a paragraph after <paramref name="chars"/> characters of its text.</summary>
-    private static (TextParagraph First, TextParagraph Rest) Split(TextParagraph p, int chars)
+    private static (TextParagraph Head, TextParagraph Tail) Split(TextParagraph p, int chars)
     {
         var first = p.CloneEmpty();
         var rest = p.CloneEmpty();
