@@ -224,9 +224,12 @@ public sealed partial class MusicPlayerWindow
         }
 
         w.Title = side.Title;
+        AddSideTitleBar(w, side);
+        BlockMaximize(w);
         try
         {
             w.AppWindow.TitleBar.PreferredTheme = TitleBarTheme.Dark;
+            w.AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Collapsed;
             if (File.Exists(AppInfo.IconPath)) w.AppWindow.SetIcon(AppInfo.IconPath);
             w.AppWindow.IsShownInSwitchers = false; // only the player shows on the taskbar
             if (w.AppWindow.Presenter is OverlappedPresenter p)
@@ -277,6 +280,85 @@ public sealed partial class MusicPlayerWindow
 
         App.Track(w);
         return w;
+    }
+
+    /// <summary>
+    /// Same look as the player: no system caption buttons (WinUI's are hidden by a collapsed title
+    /// bar), our own title row with the icon, the window's name and an X that hides the window.
+    /// </summary>
+    private void AddSideTitleBar(Window w, Side side)
+    {
+        var content = w.Content as UIElement;
+        w.Content = null;
+
+        var root = new Grid
+        {
+            RequestedTheme = ElementTheme.Dark,
+            Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(0xFF, 0x1C, 0x1C, 0x20)),
+        };
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+
+        var bar = new Grid { Height = 32 };
+        bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        bar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        var drag = new Grid { Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent), ColumnSpacing = 8 };
+        drag.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        drag.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        string png = Path.Combine(AppContext.BaseDirectory, "Assets", "Preview.png");
+        var icon = new Image { Width = 14, Height = 14, Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        if (File.Exists(png)) icon.Source = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(new Uri(png));
+        var title = new TextBlock { Text = side.Title, FontSize = 12, Opacity = 0.8, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+        Grid.SetColumn(title, 1);
+        drag.Children.Add(icon);
+        drag.Children.Add(title);
+        drag.PointerPressed += (_, e) =>
+        {
+            try
+            {
+                if (!e.GetCurrentPoint(drag).Properties.IsLeftButtonPressed) return;
+                ReleaseCapture();
+                SendMessage(Microsoft.UI.Win32Interop.GetWindowFromWindowId(w.AppWindow.Id), 0x00A1 /* WM_NCLBUTTONDOWN */, 2 /* HTCAPTION */, 0);
+            }
+            catch
+            {
+            }
+        };
+        bar.Children.Add(drag);
+
+        var close = new Button
+        {
+            Width = 40,
+            Height = 28,
+            Padding = new Thickness(0),
+            Margin = new Thickness(0, 0, 2, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent),
+            BorderThickness = new Thickness(0),
+            Content = new FontIcon { Glyph = "\uE8BB", FontSize = 10 },
+        };
+        ToolTipService.SetToolTip(close, "닫기");
+        close.Click += (_, _) => SetSide(side, false);
+        Grid.SetColumn(close, 1);
+        bar.Children.Add(close);
+
+        root.Children.Add(bar);
+        if (content is not null)
+        {
+            Grid.SetRow((FrameworkElement)content, 1);
+            root.Children.Add(content);
+        }
+
+        w.Content = root;
+        try
+        {
+            w.ExtendsContentIntoTitleBar = true;
+            w.SetTitleBar(drag);
+        }
+        catch
+        {
+        }
     }
 
     private Microsoft.UI.Dispatching.DispatcherQueueTimer CreateDockTimer()
