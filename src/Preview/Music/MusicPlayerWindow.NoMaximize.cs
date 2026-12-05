@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Microsoft.UI.Windowing;
+using Microsoft.UI.Xaml;
 
 namespace Preview.Music;
 
@@ -64,11 +65,32 @@ public sealed partial class MusicPlayerWindow
         s_playerHwnd = 0;
     }
 
-    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
-    private static nint NoMaximizeProc(nint hwnd, uint msg, nint wParam, nint lParam, nuint id, nuint data)
+    /// <summary>The same for a side window (equalizer, play list, lyrics, info).</summary>
+    private static unsafe void BlockMaximize(Window w)
     {
+        try
+        {
+            nint hwnd = Microsoft.UI.Win32Interop.GetWindowFromWindowId(w.AppWindow.Id);
+            SetWindowSubclass(hwnd, &NoMaximizeProc, SubclassId, 0);
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.Write($"block maximize (side): {ex.Message}");
+        }
+
+        w.AppWindow.Changed += (_, args) =>
+        {
+            if ((args.DidPresenterChange || args.DidSizeChange) && w.AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Maximized } p)
+                w.DispatcherQueue.TryEnqueue(() => { try { p.Restore(); } catch { } });
+        };
+    }
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
+    private static unsafe nint NoMaximizeProc(nint hwnd, uint msg, nint wParam, nint lParam, nuint id, nuint data)
+    {
+        if (msg == 0x0082 /* WM_NCDESTROY */) RemoveWindowSubclass(hwnd, &NoMaximizeProc, SubclassId);
         if (msg == WM_NCLBUTTONDBLCLK) return 0;
-        if (HandleTaskbarMessage(msg, wParam)) return 0;
+        if (hwnd == s_playerHwnd && HandleTaskbarMessage(msg, wParam)) return 0;
         if (msg == WM_SYSCOMMAND && ((int)wParam & 0xFFF0) == SC_MAXIMIZE) return 0;
         return DefSubclassProc(hwnd, msg, wParam, lParam);
     }
