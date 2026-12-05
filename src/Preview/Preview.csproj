@@ -8,7 +8,7 @@
     <RootNamespace>Preview</RootNamespace>
     <AssemblyName>Preview</AssemblyName>
     <!-- Release builds override this from the git tag (v1.2.3 -> 1.2.3). -->
-    <Version>1.0.5</Version>
+    <Version>1.0.6</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <Platforms>x64;ARM64</Platforms>
     <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
