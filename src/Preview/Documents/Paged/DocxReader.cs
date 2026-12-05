@@ -459,9 +459,9 @@ public static class DocxReader
             {
                 label = text.Length == 0 ? "•" : text[0] switch
                 {
-                    '' or '·' => "•",
-                    '' or 'o' => "○",
-                    '' or '§' => "■",
+                    '\uF0B7' or '·' => "•",
+                    '\uF06F' or 'o' => "○",
+                    '\uF0A7' or '§' => "■",
                     'Ø' => "➢",
                     'ü' => "✓",
                     _ => text[0] < ' ' || text[0] >= 0xF000 ? "•" : text,

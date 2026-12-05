@@ -776,7 +776,7 @@ public sealed class PptxDocument : IPagedSource
             "n" => "■",
             "l" => "●",
             "o" => "○",
-            "" => "•",
+            "\uF0B7" => "•",
             _ => ch,
         };
 
