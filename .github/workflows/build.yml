@@ -25,11 +25,18 @@ jobs:
       - name: Output size
         shell: pwsh
         run: |
-          $files = Get-ChildItem out/win-${{ matrix.arch }} -Recurse -File
+          $files = Get-ChildItem out/win-${{ matrix.arch }} -Recurse -File -Exclude *.pdb
           "{0:N1} MB in {1} files" -f (($files | Measure-Object Length -Sum).Sum / 1MB), $files.Count
           $files | Sort-Object Length -Descending | Select-Object -First 10 Name, @{n='MB';e={[math]::Round($_.Length/1MB,2)}} | Format-Table -AutoSize
 
       - uses: actions/upload-artifact@v7
         with:
           name: Preview-win-${{ matrix.arch }}
-          path: out/win-${{ matrix.arch }}
+          path: |
+            out/win-${{ matrix.arch }}
+            !out/win-${{ matrix.arch }}/*.pdb
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Preview-win-${{ matrix.arch }}-symbols
+          path: out/win-${{ matrix.arch }}/*.pdb
