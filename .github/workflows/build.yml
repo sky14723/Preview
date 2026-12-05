@@ -31,6 +31,7 @@ jobs:
       - name: Output size
         shell: pwsh
         run: |
+          if (-not (Test-Path out/win-${{ matrix.arch }}/7za.exe)) { throw '7za.exe is missing from the output' }
           $files = Get-ChildItem out/win-${{ matrix.arch }} -Recurse -File -Exclude *.pdb
           "{0:N1} MB in {1} files" -f (($files | Measure-Object Length -Sum).Sum / 1MB), $files.Count
           $files | Sort-Object Length -Descending | Select-Object -First 10 Name, @{n='MB';e={[math]::Round($_.Length/1MB,2)}} | Format-Table -AutoSize
