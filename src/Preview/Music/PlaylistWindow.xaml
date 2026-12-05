@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window
+    x:Class="Preview.Music.PlaylistWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:music="using:Preview.Music">
+
+    <Grid
+        x:Name="Root"
+        AllowDrop="True"
+        Background="#FF1C1C20"
+        DragOver="Root_DragOver"
+        Drop="Root_Drop"
+        PreviewKeyDown="Root_PreviewKeyDown"
+        RequestedTheme="Dark">
+        <Grid.Resources>
+            <Style x:Key="SmallIconButton" TargetType="Button">
+                <Setter Property="Width" Value="34" />
+                <Setter Property="Height" Value="34" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="CornerRadius" Value="6" />
+            </Style>
+        </Grid.Resources>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <Grid Padding="16,8,8,4">
+            <TextBlock
+                x:Name="ListHeader"
+                VerticalAlignment="Center"
+                FontSize="13"
+                FontWeight="SemiBold"
+                Text="재생 목록" />
+            <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Spacing="2">
+                <Button Click="AddFiles_Click" Style="{StaticResource SmallIconButton}" ToolTipService.ToolTip="파일 추가">
+                    <FontIcon FontSize="13" Glyph="&#xE710;" />
+                </Button>
+                <Button Click="AddFolder_Click" Style="{StaticResource SmallIconButton}" ToolTipService.ToolTip="폴더 추가">
+                    <FontIcon FontSize="13" Glyph="&#xE8F4;" />
+                </Button>
+                <Button Click="RemoveSelected_Click" Style="{StaticResource SmallIconButton}" ToolTipService.ToolTip="목록에서 빼기 (Delete)">
+                    <FontIcon FontSize="13" Glyph="&#xE738;" />
+                </Button>
+            </StackPanel>
+        </Grid>
+        <ListView
+            x:Name="PlaylistView"
+            Grid.Row="1"
+            Padding="0,0,0,8"
+            DoubleTapped="PlaylistView_DoubleTapped"
+            SelectionMode="Extended">
+            <ListView.ItemTemplate>
+                <DataTemplate>
+                    <music:MusicTrackItem />
+                </DataTemplate>
+            </ListView.ItemTemplate>
+        </ListView>
+        <TextBlock
+            x:Name="EmptyListText"
+            Grid.Row="1"
+            Margin="24"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            Opacity="0.55"
+            Text="음악 파일이나 폴더를 여기로 끌어 놓으세요."
+            TextAlignment="Center"
+            TextWrapping="Wrap" />
+    </Grid>
+</Window>

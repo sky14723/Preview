@@ -6,7 +6,7 @@ using Microsoft.Win32;
 
 namespace Preview.Music;
 
-/// <summary>The ten-band equalizer: presets, on/off, and the panel opened from the ⋯ menu.</summary>
+/// <summary>The ten-band equalizer: presets, on/off, and the panel shown in its own window.</summary>
 public sealed partial class MusicPlayerWindow
 {
     private const string CustomPreset = "사용자 설정";
@@ -57,7 +57,8 @@ public sealed partial class MusicPlayerWindow
         key.SetValue("EqOn", _player.EqualizerEnabled ? 1 : 0, RegistryValueKind.DWord);
     }
 
-    private void ShowEqualizer(FrameworkElement anchor)
+    /// <summary>The equalizer's controls, shown in the equalizer window.</summary>
+    private FrameworkElement BuildEqualizerPanel()
     {
         var bands = AudioEngine.BandFrequencies.Length;
         var sliders = new Slider[bands];
@@ -132,6 +133,7 @@ public sealed partial class MusicPlayerWindow
         {
             _player.EqualizerEnabled = toggle.IsOn;
             SetEnabledLook();
+            SaveSettings();
         };
 
         presets.SelectionChanged += (_, _) =>
@@ -167,9 +169,7 @@ public sealed partial class MusicPlayerWindow
         panel.Children.Add(grid);
         panel.Children.Add(new TextBlock { Text = "각 밴드 ±12dB", FontSize = 11, Opacity = 0.45, HorizontalAlignment = HorizontalAlignment.Right });
 
-        var flyout = new Flyout { Content = panel, Placement = FlyoutPlacementMode.Top };
-        flyout.Closed += (_, _) => SaveSettings();
-        flyout.ShowAt(anchor);
+        return panel;
     }
 
     private static string FormatDb(double db) => db == 0 ? "0" : db.ToString("+0.#;-0.#", CultureInfo.InvariantCulture);
