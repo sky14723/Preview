@@ -151,7 +151,6 @@
 
         <ScrollViewer
             x:Name="Scroller"
-            IsTabStop="True"
             Grid.Row="2"
             Grid.Column="1"
             Background="{ThemeResource SolidBackgroundFillColorTertiaryBrush}"
