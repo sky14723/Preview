@@ -113,6 +113,11 @@ public sealed partial class FileBrowserView
         menu.Items.Add(new MenuFlyoutSeparator());
 
         menu.Items.Add(Item("압축하기…", "", () => _ = CompressSelectedAsync()));
+        if (entries.Any(x => !x.IsFolder && Imaging.ImageConvertTasks.CanConvert(x.FullPath)))
+        {
+            menu.Items.Add(Item("이미지 변환…", "\uE8AB", () => _ = ConvertSelectedAsync()));
+        }
+
         var archives = entries.Where(x => !x.IsFolder && Archives.ArchiveStore.IsArchive(x.FullPath)).ToList();
         if (archives.Count > 0)
         {
