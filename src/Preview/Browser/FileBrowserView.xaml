@@ -406,8 +406,6 @@
                     Expanding="FolderTree_Expanding"
                     ItemInvoked="FolderTree_ItemInvoked"
                     SelectionMode="Single">
-                    <!-- Node mode (RootNodes / TreeViewNode.Children): the ItemsSource mode crashes inside
-                         WinUI when children arrive while nodes expand and collapse quickly. -->
                     <TreeView.ItemTemplate>
                         <DataTemplate>
                             <local:FolderTreeItem />
