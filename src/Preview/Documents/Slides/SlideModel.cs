@@ -134,6 +134,24 @@ public sealed class TableCell
     public Fill? Fill { get; set; }
 
     public TextBody? Text { get; set; }
+
+    /// <summary>Per-side lines (word-processor tables); null draws the table's usual grid.</summary>
+    public CellBorders? Borders { get; set; }
+}
+
+/// <summary>One side of a cell border, in points.</summary>
+public sealed record BorderLine(Color Color, double Width, bool Dash);
+
+/// <summary>Cell sides; a null side is not drawn.</summary>
+public sealed class CellBorders
+{
+    public BorderLine? Left { get; init; }
+
+    public BorderLine? Top { get; init; }
+
+    public BorderLine? Right { get; init; }
+
+    public BorderLine? Bottom { get; init; }
 }
 
 public enum TextAnchor { Top, Middle, Bottom }

@@ -230,34 +230,70 @@ public sealed class ImageObject(CanvasBitmap bitmap, Rect destination) : EditObj
     }
 }
 
-/// <summary>One snapshot of the document: the photo, brightness/contrast, and the objects on top.</summary>
-public sealed record EditorState(CanvasBitmap Base, ImmutableList<EditObject> Objects, float Brightness, float Contrast)
+/// <summary>One snapshot of the document: the photo, brightness/contrast/HDR, and the objects on top.</summary>
+public sealed record EditorState(CanvasBitmap Base, ImmutableList<EditObject> Objects, float Brightness, float Contrast, float Hdr = 0)
 {
     public uint Width => Base.SizeInPixels.Width;
 
     public uint Height => Base.SizeInPixels.Height;
 
-    public bool HasAdjustments => Brightness != 0 || Contrast != 0;
+    public bool HasAdjustments => Brightness != 0 || Contrast != 0 || Hdr != 0;
 
     /// <summary>Draws everything in image pixel coordinates.</summary>
     public void Draw(CanvasDrawingSession ds)
     {
         if (HasAdjustments)
         {
-            // Contrast scales around mid-grey, brightness shifts. Both in -100..100.
-            float c = 1 + (Contrast / 100f);
-            float o = (Brightness / 100f) + (0.5f * (1 - c));
-            using var effect = new ColorMatrixEffect
+            var disposables = new List<IDisposable>();
+            try
             {
-                Source = Base,
-                ClampOutput = true,
-                ColorMatrix = new Matrix5x4
+                ICanvasImage image = Base;
+                if (Hdr > 0)
                 {
-                    M11 = c, M22 = c, M33 = c, M44 = 1,
-                    M51 = o, M52 = o, M53 = o,
-                },
-            };
-            ds.DrawImage(effect);
+                    // "HDR 효과": lift shadows, pull down highlights and boost local contrast (clarity),
+                    // then add a little saturation so the result looks like a tone-mapped HDR photo.
+                    float k = Math.Clamp(Hdr / 100f, 0, 1);
+                    var tone = new HighlightsAndShadowsEffect
+                    {
+                        Source = image,
+                        Shadows = 0.75f * k,
+                        Highlights = -0.6f * k,
+                        Clarity = 0.8f * k,
+                        MaskBlurAmount = 2.5f,
+                    };
+                    disposables.Add(tone);
+                    var saturation = new SaturationEffect { Source = tone, Saturation = 1 + (0.35f * k) };
+                    disposables.Add(saturation);
+                    var sharpen = new SharpenEffect { Source = saturation, Amount = 2.5f * k, Threshold = 0 };
+                    disposables.Add(sharpen);
+                    image = sharpen;
+                }
+
+                if (Brightness != 0 || Contrast != 0)
+                {
+                    // Contrast scales around mid-grey, brightness shifts. Both in -100..100.
+                    float c = 1 + (Contrast / 100f);
+                    float o = (Brightness / 100f) + (0.5f * (1 - c));
+                    var matrix = new ColorMatrixEffect
+                    {
+                        Source = image,
+                        ClampOutput = true,
+                        ColorMatrix = new Matrix5x4
+                        {
+                            M11 = c, M22 = c, M33 = c, M44 = 1,
+                            M51 = o, M52 = o, M53 = o,
+                        },
+                    };
+                    disposables.Add(matrix);
+                    image = matrix;
+                }
+
+                ds.DrawImage(image);
+            }
+            finally
+            {
+                foreach (var d in disposables) d.Dispose();
+            }
         }
         else
         {

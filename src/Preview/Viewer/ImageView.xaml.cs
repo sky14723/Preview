@@ -27,10 +27,53 @@ public sealed partial class ImageView : UserControl
     private Point _dragStart;
     private Vector2 _panStart;
 
+    private IReadOnlyList<AnimationFrame>? _frames;
+    private int _frameIndex;
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _frameTimer;
+
     public ImageView()
     {
         InitializeComponent();
-        Unloaded += (_, _) => Surface.RemoveFromVisualTree();
+        Unloaded += (_, _) =>
+        {
+            StopAnimation();
+            Surface.RemoveFromVisualTree();
+        };
+    }
+
+    /// <summary>Plays animation frames (all the same size as the image just set); null stops.</summary>
+    public void SetFrames(IReadOnlyList<AnimationFrame>? frames)
+    {
+        StopAnimation();
+        if (frames is not { Count: > 1 }) return;
+        _frames = frames;
+        _frameIndex = 0;
+        _frameTimer ??= DispatcherQueue.CreateTimer();
+        _frameTimer.IsRepeating = false;
+        _frameTimer.Tick += FrameTimer_Tick;
+        _frameTimer.Interval = frames[0].Delay;
+        _frameTimer.Start();
+    }
+
+    private void FrameTimer_Tick(Microsoft.UI.Dispatching.DispatcherQueueTimer sender, object args)
+    {
+        if (_frames is null) return;
+        _frameIndex = (_frameIndex + 1) % _frames.Count;
+        _bitmap = _frames[_frameIndex].Bitmap;
+        Surface.Invalidate();
+        sender.Interval = _frames[_frameIndex].Delay;
+        sender.Start();
+    }
+
+    private void StopAnimation()
+    {
+        if (_frameTimer is not null)
+        {
+            _frameTimer.Stop();
+            _frameTimer.Tick -= FrameTimer_Tick;
+        }
+
+        _frames = null;
     }
 
     public event EventHandler? ZoomChanged;
@@ -41,6 +84,7 @@ public sealed partial class ImageView : UserControl
 
     public void SetImage(CanvasBitmap bitmap)
     {
+        StopAnimation();
         _bitmap = bitmap;
         _rotation = 0;
         _pan = Vector2.Zero;
@@ -53,6 +97,7 @@ public sealed partial class ImageView : UserControl
 
     public void ShowMessage(string text)
     {
+        StopAnimation();
         _bitmap = null;
         Message.Text = text;
         Surface.Invalidate();

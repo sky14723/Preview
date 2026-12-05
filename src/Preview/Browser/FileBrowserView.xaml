@@ -263,6 +263,12 @@
                     <TextBlock Text="압축하기" />
                 </StackPanel>
             </Button>
+            <Button x:Name="ConvertButton" Click="Convert_Click" Style="{StaticResource ToolButtonStyle}" ToolTipService.ToolTip="고른 사진의 형식(PNG → JPG 등)이나 크기 바꾸기">
+                <StackPanel Spacing="4">
+                    <FontIcon FontSize="20" Glyph="&#xE8AB;" />
+                    <TextBlock Text="이미지 변환" />
+                </StackPanel>
+            </Button>
             <Border Width="1" Margin="6,10" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
             <Button Style="{StaticResource ToolButtonStyle}" ToolTipService.ToolTip="새 폴더, 모두 선택, 보기 설정, 파일 연결, 업데이트">
                 <StackPanel Spacing="4">
@@ -284,6 +290,14 @@
                         <MenuFlyoutSeparator />
                         <ToggleMenuFlyoutItem x:Name="ShowAllMenuItem" Click="ShowAll_Click" Text="모든 파일 보기" />
                         <ToggleMenuFlyoutItem x:Name="PreviewPaneToggle" Click="PreviewPane_Click" IsChecked="True" Text="미리보기 창" />
+                        <MenuFlyoutSubItem Text="테마">
+                            <MenuFlyoutSubItem.Icon>
+                                <FontIcon Glyph="&#xE790;" />
+                            </MenuFlyoutSubItem.Icon>
+                            <RadioMenuFlyoutItem x:Name="ThemeSystem" Click="Theme_Click" GroupName="Theme" Tag="System" Text="Windows 설정 따르기" />
+                            <RadioMenuFlyoutItem x:Name="ThemeLight" Click="Theme_Click" GroupName="Theme" Tag="Light" Text="밝게" />
+                            <RadioMenuFlyoutItem x:Name="ThemeDark" Click="Theme_Click" GroupName="Theme" Tag="Dark" Text="어둡게" />
+                        </MenuFlyoutSubItem>
                         <MenuFlyoutSeparator />
                         <MenuFlyoutItem Click="DefaultApp_Click" Text="파일 연결">
                             <MenuFlyoutItem.Icon>
@@ -293,6 +307,11 @@
                         <MenuFlyoutItem x:Name="UpdateMenuItem" Click="CheckUpdate_Click" Text="업데이트…">
                             <MenuFlyoutItem.Icon>
                                 <FontIcon Glyph="&#xE895;" />
+                            </MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
+                        <MenuFlyoutItem Click="About_Click" Text="프로그램 정보" KeyboardAcceleratorTextOverride="F1">
+                            <MenuFlyoutItem.Icon>
+                                <FontIcon Glyph="&#xE946;" />
                             </MenuFlyoutItem.Icon>
                         </MenuFlyoutItem>
                     </MenuFlyout>
@@ -369,11 +388,19 @@
                 <ColumnDefinition x:Name="PreviewColumn" Width="300" />
             </Grid.ColumnDefinitions>
 
+            <!-- The file list sits on a rounded card over the Mica background (Windows 11 style). -->
+            <Border
+                Grid.Column="1"
+                Margin="0,0,0,6"
+                Background="{ThemeResource LayerFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="8" />
+
             <!-- Folder tree -->
             <Border
                 Grid.Column="0"
-                BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
-                BorderThickness="0,0,1,0">
+                Padding="4,0,6,0">
                 <TreeView
                     x:Name="FolderTree"
                     Expanding="FolderTree_Expanding"
@@ -550,8 +577,11 @@
             <Grid
                 x:Name="PreviewPane"
                 Grid.Column="2"
-                BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
-                BorderThickness="1,0,0,0">
+                Margin="6,0,8,6"
+                Background="{ThemeResource LayerFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="8">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
@@ -569,9 +599,7 @@
         <!-- Status bar -->
         <Grid
             Grid.Row="3"
-            Padding="12,4"
-            BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
-            BorderThickness="0,1,0,0"
+            Padding="12,2,12,6"
             ColumnSpacing="24">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />

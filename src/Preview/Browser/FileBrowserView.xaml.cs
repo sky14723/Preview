@@ -426,6 +426,24 @@ public sealed partial class FileBrowserView : UserControl
         if (folder is not null && _current is not null && SamePath(folder, _current)) _ = LoadItemsAsync(_current, archive);
     }
 
+    private void Convert_Click(object sender, RoutedEventArgs e) => _ = ConvertSelectedAsync();
+
+    private async Task ConvertSelectedAsync()
+    {
+        var files = SelectedEntries().Where(x => !x.IsFolder && Imaging.ImageConvertTasks.CanConvert(x.FullPath)).Select(x => x.FullPath).ToList();
+        if (files.Count == 0)
+        {
+            StatusText.Text = "변환할 사진을 먼저 고르세요.";
+            return;
+        }
+
+        string? folder = _current;
+        var written = await Imaging.ImageConvertTasks.ConvertAsync(XamlRoot, files, OwnerWindow);
+        if (written.Count == 0) return;
+        StatusText.Text = written.Count == 1 ? $"{Path.GetFileName(written[0])}(으)로 변환했어요." : $"사진 {written.Count}개를 변환했어요.";
+        if (folder is not null && _current is not null && SamePath(folder, _current)) _ = LoadItemsAsync(_current, written[0]);
+    }
+
     private async Task ExtractSelectedAsync(bool intoFolder)
     {
         string? folder = _current;
@@ -441,6 +459,8 @@ public sealed partial class FileBrowserView : UserControl
     }
 
     private async void CheckUpdate_Click(object sender, RoutedEventArgs e) => await Update.UpdateDialog.CheckAsync(XamlRoot, manual: true);
+
+    private async void About_Click(object sender, RoutedEventArgs e) => await AboutDialog.ShowAsync(XamlRoot);
 
     private async void DefaultApp_Click(object sender, RoutedEventArgs e) => await FileAssociationDialog.ShowAsync(XamlRoot);
 

@@ -9,7 +9,8 @@ namespace Preview.Documents.Paged;
 /// <summary>
 /// Reads a Word (.docx) file into a <see cref="FlowDocument"/>: paragraphs with styles,
 /// fonts, colors, alignment, spacing, lists, tables, inline pictures and page breaks.
-/// Headers, footers, footnotes, text boxes and floating layout are left out.
+/// Also headers, footers (with page numbers), footnotes/endnotes, table borders and pictures
+/// floating in front of or behind the text. Text boxes are left out.
 /// </summary>
 public static class DocxReader
 {
@@ -60,18 +61,30 @@ public static class DocxReader
         private XElement? _defaultPPr, _defaultRPr;
         private string _minorFont = "Calibri", _majorFont = "Calibri", _minorEa = "Malgun Gothic", _majorEa = "Malgun Gothic";
         private readonly FlowDocument _doc = new();
+        private Dictionary<string, string> _partRels;
+        private readonly Dictionary<string, XElement> _footnotes = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, XElement> _endnotes = new(StringComparer.Ordinal);
+        private readonly List<FlowBlock> _endnoteBlocks = [];
+        private List<TextParagraph>? _pendingNotes;
+        private int _noteNumber;
+        private int _currentNote;
+
+        // Complex fields (PAGE, NUMPAGES) inside a paragraph: 0 none, 1 reading the instruction, 2 result.
+        private int _fieldState;
+        private readonly System.Text.StringBuilder _fieldInstr = new();
+        private bool _fieldReplaced;
 
         public Reader(ZipArchive zip)
         {
             _zip = zip;
-            if (Load("word/_rels/document.xml.rels") is { } rels)
+            foreach (var kv in LoadRels("word/document.xml")) _rels[kv.Key] = kv.Value;
+            _partRels = _rels;
+
+            foreach (var (part, map, name) in new[] { ("word/footnotes.xml", _footnotes, "footnote"), ("word/endnotes.xml", _endnotes, "endnote") })
             {
-                foreach (var r in rels.Elements(Rel + "Relationship"))
+                foreach (var n in Load(part)?.Elements(W + name) ?? [])
                 {
-                    if (r.Attribute("Id")?.Value is { } id && r.Attribute("Target")?.Value is { } t && r.Attribute("TargetMode")?.Value != "External")
-                    {
-                        _rels[id] = t.StartsWith('/') ? t.TrimStart('/') : "word/" + t;
-                    }
+                    if (n.Attribute(W + "id")?.Value is { } id && n.Attribute(W + "type") is null) map[id] = n;
                 }
             }
 
@@ -110,6 +123,25 @@ public static class DocxReader
             }
         }
 
+        /// <summary>Relationships of a part (word/header1.xml → word/_rels/header1.xml.rels), as zip paths.</summary>
+        private Dictionary<string, string> LoadRels(string part)
+        {
+            var map = new Dictionary<string, string>(StringComparer.Ordinal);
+            string dir = Path.GetDirectoryName(part)?.Replace('\\', '/') ?? "word";
+            if (Load($"{dir}/_rels/{Path.GetFileName(part)}.rels") is { } rels)
+            {
+                foreach (var r in rels.Elements(Rel + "Relationship"))
+                {
+                    if (r.Attribute("Id")?.Value is { } id && r.Attribute("Target")?.Value is { } t && r.Attribute("TargetMode")?.Value != "External")
+                    {
+                        map[id] = t.StartsWith('/') ? t.TrimStart('/') : dir + "/" + t;
+                    }
+                }
+            }
+
+            return map;
+        }
+
         private XElement? Load(string part)
         {
             if (_zip.GetEntry(part) is not { } e) return null;
@@ -129,6 +161,12 @@ public static class DocxReader
             var body = Load("word/document.xml")?.Element(W + "body") ?? throw new InvalidDataException("document.xml이 없어요.");
             if ((body.Element(W + "sectPr") ?? body.Descendants(W + "sectPr").FirstOrDefault()) is { } sect) ReadSection(sect);
             ReadBlocks(body, _doc.Blocks, inTable: false);
+            if (_endnoteBlocks.Count > 0)
+            {
+                _doc.Blocks.Add(new FlowParagraph(new TextParagraph { EmptySize = 10 }));
+                _doc.Blocks.AddRange(_endnoteBlocks);
+            }
+
             return _doc;
         }
 
@@ -146,6 +184,52 @@ public static class DocxReader
                 _doc.MarginRight = Twips(m.Attribute(W + "right"), 1440);
                 _doc.MarginTop = Math.Abs(Twips(m.Attribute(W + "top"), 1440));
                 _doc.MarginBottom = Math.Abs(Twips(m.Attribute(W + "bottom"), 1440));
+                _doc.HeaderTop = Twips(m.Attribute(W + "header"), 708);
+                _doc.FooterBottom = Twips(m.Attribute(W + "footer"), 708);
+            }
+
+            ReadHeaderFooter(sect, "headerReference", _doc.Header);
+            ReadHeaderFooter(sect, "footerReference", _doc.Footer);
+        }
+
+        /// <summary>The "default" header or footer part (first-page and even-page variants are skipped).</summary>
+        private void ReadHeaderFooter(XElement sect, string reference, List<TextParagraph> target)
+        {
+            var refs = sect.Elements(W + reference).ToList();
+            var chosen = refs.FirstOrDefault(r => r.Attribute(W + "type")?.Value is null or "default") ?? refs.FirstOrDefault();
+            if (chosen?.Attribute(R + "id")?.Value is not { } rid || !_rels.TryGetValue(rid, out var part) || Load(part) is not { } root) return;
+
+            var saved = _partRels;
+            _partRels = LoadRels(part);
+            try
+            {
+                var blocks = new List<FlowBlock>();
+                ReadBlocks(root, blocks, inTable: true);
+                foreach (var b in blocks)
+                {
+                    if (b is FlowParagraph fp) target.Add(fp.Paragraph);
+                    else if (b is FlowTable t)
+                    {
+                        // A layout table in a header (logo | title | date): its text on one line.
+                        foreach (var row in t.Rows)
+                        {
+                            var line = new TextParagraph { EmptySize = 10 };
+                            foreach (var cell in row.Cells)
+                            {
+                                foreach (var cp in cell.Paragraphs) line.Runs.AddRange(cp.Runs.Select(r => r.WithText(r.Text + "    ")));
+                            }
+
+                            target.Add(line);
+                        }
+                    }
+                }
+
+                // Drop trailing empty lines Word keeps in every header.
+                while (target.Count > 0 && target[^1].Runs.All(r => r.Text.Trim().Length == 0)) target.RemoveAt(target.Count - 1);
+            }
+            finally
+            {
+                _partRels = saved;
             }
         }
 
@@ -204,9 +288,16 @@ public static class DocxReader
 
             // Runs
             int pageBreaks = 0;
+            _fieldState = 0;
+            _fieldReplaced = false;
             foreach (var run in RunsOf(p))
             {
                 if (run.Name == W + "r") ReadRun(run, rChainBase, para, blocks, ref pageBreaks);
+                else if (run.Name == W + "fldSimple" && FieldToken(run.Attribute(W + "instr")?.Value) is { } token)
+                {
+                    var first = run.Descendants(W + "r").FirstOrDefault();
+                    para.Runs.Add(RunProps(rChainBase, first?.Element(W + "rPr"), out _).WithText(token));
+                }
             }
 
             // Lists
@@ -245,7 +336,19 @@ public static class DocxReader
                 return; // the break was already added; skip the empty line
             }
 
-            blocks.Add(new FlowParagraph(para) { PageBreakBefore = breakBefore });
+            blocks.Add(new FlowParagraph(para) { PageBreakBefore = breakBefore, Footnotes = _pendingNotes });
+            _pendingNotes = null;
+        }
+
+        private static string? FieldToken(string? instr)
+        {
+            string word = (instr ?? string.Empty).Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()?.ToUpperInvariant() ?? string.Empty;
+            return word switch
+            {
+                "PAGE" => FlowTokens.Page,
+                "NUMPAGES" or "SECTIONPAGES" => FlowTokens.TotalPages,
+                _ => null,
+            };
         }
 
         private static IEnumerable<XElement> RunsOf(XElement p)
@@ -253,6 +356,7 @@ public static class DocxReader
             foreach (var el in p.Elements())
             {
                 if (el.Name == W + "r") yield return el;
+                else if (el.Name == W + "fldSimple" && FieldToken(el.Attribute(W + "instr")?.Value) is not null) yield return el;
                 else if (el.Name == W + "hyperlink" || el.Name == W + "smartTag" || el.Name == W + "ins" || el.Name == W + "fldSimple" || el.Name == W + "customXml")
                 {
                     foreach (var r in RunsOf(el)) yield return r;
@@ -276,8 +380,43 @@ public static class DocxReader
             {
                 switch (c.Name.LocalName)
                 {
+                    case "fldChar":
+                        switch (c.Attribute(W + "fldCharType")?.Value)
+                        {
+                            case "begin":
+                                _fieldState = 1;
+                                _fieldInstr.Clear();
+                                _fieldReplaced = false;
+                                break;
+                            case "separate":
+                                _fieldState = 2;
+                                if (FieldToken(_fieldInstr.ToString()) is { } token)
+                                {
+                                    para.Runs.Add(proto.WithText(token));
+                                    _fieldReplaced = true;
+                                }
+
+                                break;
+                            case "end":
+                                _fieldState = 0;
+                                _fieldReplaced = false;
+                                break;
+                        }
+
+                        break;
+                    case "instrText":
+                        if (_fieldState == 1) _fieldInstr.Append(c.Value);
+                        break;
+                    case "t" when _fieldReplaced:
+                        break;
                     case "t":
                         para.Runs.Add(proto.WithText(c.Value));
+                        break;
+                    case "footnoteReference" or "endnoteReference":
+                        AddNote(c, proto, para);
+                        break;
+                    case "footnoteRef" or "endnoteRef" when _currentNote > 0:
+                        para.Runs.Add(Superscript(proto, _currentNote.ToString(CultureInfo.InvariantCulture)));
                         break;
                     case "tab":
                         para.Runs.Add(proto.WithText("    "));
@@ -317,22 +456,88 @@ public static class DocxReader
             }
         }
 
+        private static TextRun Superscript(TextRun proto, string text) => new()
+        {
+            Text = text,
+            Size = proto.Size,
+            Bold = proto.Bold,
+            Color = proto.Color,
+            FontFamily = proto.FontFamily,
+            EastAsianFontFamily = proto.EastAsianFontFamily,
+            Baseline = 0.3,
+        };
+
+        /// <summary>A footnote mark in the text; the note itself goes to the bottom of the page (endnotes to the end).</summary>
+        private void AddNote(XElement reference, TextRun proto, TextParagraph para)
+        {
+            bool foot = reference.Name.LocalName == "footnoteReference";
+            if (reference.Attribute(W + "id")?.Value is not { } id || !(foot ? _footnotes : _endnotes).TryGetValue(id, out var note)) return;
+            int number = ++_noteNumber;
+            para.Runs.Add(Superscript(proto, number.ToString(CultureInfo.InvariantCulture)));
+
+            int saved = _currentNote;
+            var savedPending = _pendingNotes;
+            var savedRels = _partRels;
+            _currentNote = number;
+            _pendingNotes = null;
+            _partRels = LoadRels(foot ? "word/footnotes.xml" : "word/endnotes.xml");
+            var blocks = new List<FlowBlock>();
+            try
+            {
+                ReadBlocks(note, blocks, inTable: true);
+            }
+            finally
+            {
+                _currentNote = saved;
+                _pendingNotes = savedPending;
+                _partRels = savedRels;
+            }
+
+            var paragraphs = blocks.OfType<FlowParagraph>().Select(b => b.Paragraph).ToList();
+            if (foot) (_pendingNotes ??= []).AddRange(paragraphs);
+            else _endnoteBlocks.AddRange(paragraphs.Select(x => (FlowBlock)new FlowParagraph(x)));
+        }
+
         private void AddDrawing(XElement drawing, TextParagraph para, List<FlowBlock> blocks)
         {
             var holder = drawing.Element(Wp + "inline") ?? drawing.Element(Wp + "anchor");
             var blip = holder?.Descendants(A + "blip").FirstOrDefault();
-            if (holder is null || blip?.Attribute(R + "embed")?.Value is not { } rid || !_rels.TryGetValue(rid, out var target)) return;
+            if (holder is null || blip?.Attribute(R + "embed")?.Value is not { } rid || !_partRels.TryGetValue(rid, out var target)) return;
             var extent = holder.Element(Wp + "extent");
             double w = PptxDocument.Num(extent?.Attribute("cx")) / PptxDocument.EmuPerPoint;
             double h = PptxDocument.Num(extent?.Attribute("cy")) / PptxDocument.EmuPerPoint;
             if (w <= 0 || h <= 0) return;
+
+            // A picture placed in front of or behind the text sits at its own spot and doesn't push the text.
+            if (holder.Name == Wp + "anchor" && (holder.Element(Wp + "wrapNone") is not null || holder.Attribute("behindDoc")?.Value == "1"))
+            {
+                static FlowAnchor Rel(string? v) => v switch { "page" => FlowAnchor.Paper, "margin" or "column" => FlowAnchor.Page, _ => FlowAnchor.Paragraph };
+                var posH = holder.Element(Wp + "positionH");
+                var posV = holder.Element(Wp + "positionV");
+                double Offset(XElement? pos) => PptxDocument.Num(pos?.Element(Wp + "posOffset")?.Value is { } v ? new XAttribute("v", v) : null) / PptxDocument.EmuPerPoint;
+                blocks.Add(new FlowBox
+                {
+                    MediaPath = target,
+                    Width = w,
+                    Height = h,
+                    Floating = true,
+                    Behind = holder.Attribute("behindDoc")?.Value == "1",
+                    HorizontalAnchor = Rel(posH?.Attribute("relativeFrom")?.Value),
+                    VerticalAnchor = Rel(posV?.Attribute("relativeFrom")?.Value),
+                    X = Offset(posH),
+                    Y = Offset(posV),
+                    Align = posH?.Element(Wp + "align")?.Value switch { "center" => TextAlign.Center, "right" => TextAlign.Right, _ => TextAlign.Left },
+                });
+                return;
+            }
+
             AddImage(target, w, h, para, blocks);
         }
 
         private void AddVml(XElement pict, TextParagraph para, List<FlowBlock> blocks)
         {
             var imageData = pict.Descendants(V + "imagedata").FirstOrDefault();
-            if (imageData?.Attribute(R + "id")?.Value is not { } rid || !_rels.TryGetValue(rid, out var target)) return;
+            if (imageData?.Attribute(R + "id")?.Value is not { } rid || !_partRels.TryGetValue(rid, out var target)) return;
             string style = imageData.Parent?.Attribute("style")?.Value ?? string.Empty;
             double w = CssPt(style, "width") ?? 200, h = CssPt(style, "height") ?? 150;
             AddImage(target, w, h, para, blocks);
@@ -521,12 +726,34 @@ public static class DocxReader
             }
 
             var styleId = tbl.Element(W + "tblPr")?.Element(W + "tblStyle")?.Attribute(W + "val")?.Value;
-            var tableShade = _styles.TryGetValue(styleId ?? string.Empty, out var ts) ? ts : null;
-            _ = tableShade;
+            var tblBorders = PropChain(styleId, "tblPr", tbl.Element(W + "tblPr")).Select(x => x.Element(W + "tblBorders")).Where(x => x is not null).ToList();
+            (bool Set, BorderLine? Line) TableSide(params string[] names)
+            {
+                foreach (var b in tblBorders)
+                {
+                    foreach (var n in names)
+                    {
+                        if (b!.Element(W + n) is { } e) return (true, Border(e));
+                    }
+                }
+
+                return (false, null);
+            }
+
+            var tTop = TableSide("top");
+            var tBottom = TableSide("bottom");
+            var tLeft = TableSide("left", "start");
+            var tRight = TableSide("right", "end");
+            var tInsideH = TableSide("insideH");
+            var tInsideV = TableSide("insideV");
+            var rowsList = tbl.Elements(W + "tr").ToList();
+            int gridCount = Math.Max(1, table.Columns.Count);
+            int rowIndex = -1;
 
             var vMergeStarts = new Dictionary<int, FlowCell>();
-            foreach (var tr in tbl.Elements(W + "tr"))
+            foreach (var tr in rowsList)
             {
+                rowIndex++;
                 var trPr = tr.Element(W + "trPr");
                 var row = new FlowRow { MinHeight = Twips(trPr?.Element(W + "trHeight")?.Attribute(W + "val")) };
                 int col = 0;
@@ -540,11 +767,29 @@ public static class DocxReader
                     Color? fill = fillHex is { Length: 6 } && uint.TryParse(fillHex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var f)
                         ? Color.FromArgb(255, (byte)(f >> 16), (byte)(f >> 8), (byte)f)
                         : null;
+                    var tcBorders = tcPr?.Element(W + "tcBorders");
+                    BorderLine? Side(string[] own, (bool Set, BorderLine? Line) edge, (bool Set, BorderLine? Line) inside, bool atEdge)
+                    {
+                        foreach (var n in own)
+                        {
+                            if (tcBorders?.Element(W + n) is { } e) return Border(e);
+                        }
+
+                        return atEdge ? edge.Line : inside.Line;
+                    }
+
                     var cell = new FlowCell
                     {
                         GridSpan = span,
                         Merged = continues,
                         Fill = fill,
+                        Borders = new CellBorders
+                        {
+                            Top = Side(["top"], tTop, tInsideH, rowIndex == 0),
+                            Bottom = Side(["bottom"], tBottom, tInsideH, rowIndex == rowsList.Count - 1),
+                            Left = Side(["left", "start"], tLeft, tInsideV, col == 0),
+                            Right = Side(["right", "end"], tRight, tInsideV, col + span >= gridCount),
+                        },
                         Anchor = tcPr?.Element(W + "vAlign")?.Attribute(W + "val")?.Value switch { "center" => TextAnchor.Middle, "bottom" => TextAnchor.Bottom, _ => TextAnchor.Top },
                     };
 
@@ -598,6 +843,19 @@ public static class DocxReader
     }
 
     private static double Twips(XAttribute? a, double fallbackTwips = 0) => Twips(a?.Value, fallbackTwips);
+
+    /// <summary>&lt;w:top w:val="single" w:sz="4" w:color="auto"/&gt;: sz is in eighths of a point; none/nil is no line.</summary>
+    private static BorderLine? Border(XElement e)
+    {
+        string val = e.Attribute(W + "val")?.Value ?? "none";
+        if (val is "none" or "nil") return null;
+        double size = double.TryParse(e.Attribute(W + "sz")?.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var sz) ? sz / 8 : 0.5;
+        string? hex = e.Attribute(W + "color")?.Value;
+        var color = hex is { Length: 6 } && uint.TryParse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var c)
+            ? Color.FromArgb(255, (byte)(c >> 16), (byte)(c >> 8), (byte)c)
+            : Color.FromArgb(255, 0, 0, 0);
+        return new BorderLine(color, Math.Max(0.5, size), val is "dashed" or "dotted" or "dotDash" or "dotDotDash" or "dashSmallGap");
+    }
 
     private static double Twips(string? v, double fallbackTwips = 0) =>
         (v is not null && double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out var t) ? t : fallbackTwips) / 20.0;

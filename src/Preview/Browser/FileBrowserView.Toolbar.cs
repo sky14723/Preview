@@ -67,13 +67,23 @@ public sealed partial class FileBrowserView
         {
         }
 
+        var theme = Appearance.Theme;
+        ThemeSystem.IsChecked = theme == AppThemeChoice.System;
+        ThemeLight.IsChecked = theme == AppThemeChoice.Light;
+        ThemeDark.IsChecked = theme == AppThemeChoice.Dark;
+
         SyncSortMenu();
         ApplyPreviewPane();
         SyncSizeSlider();
         UpdateSelectionInfo();
     }
 
-    private void SaveSetting(string name, object value)
+    private void Theme_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: string tag } && Enum.TryParse(tag, out AppThemeChoice theme)) Appearance.SetTheme(theme);
+    }
+
+        private void SaveSetting(string name, object value)
     {
         try
         {
@@ -222,6 +232,7 @@ public sealed partial class FileBrowserView
         bool rotatable = selected.Any(x => !x.IsFolder && (s_orientationFormats.Contains(Path.GetExtension(x.FullPath)) || s_pixelFormats.Contains(Path.GetExtension(x.FullPath))));
         RotateLeftButton.IsEnabled = rotatable;
         RotateRightButton.IsEnabled = rotatable;
+        ConvertButton.IsEnabled = selected.Any(x => !x.IsFolder && Imaging.ImageConvertTasks.CanConvert(x.FullPath));
         PasteButton.IsEnabled = ClipboardHasFiles();
     }
 

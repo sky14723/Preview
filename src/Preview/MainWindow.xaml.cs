@@ -38,7 +38,27 @@ public sealed partial class MainWindow : Window
     {
         InitializeComponent();
         _viewerWindow = viewerWindow;
-        Title = AppName;
+
+        // Modern window: content under the title bar, Mica behind it (Windows 11), the user's light/dark choice.
+        ExtendsContentIntoTitleBar = true;
+        SetTitleBar(AppTitleBar);
+        try
+        {
+            string png = Path.Combine(AppContext.BaseDirectory, "Assets", "Preview.png");
+            if (File.Exists(png)) AppTitleBar.IconSource = new ImageIconSource { ImageSource = new BitmapImage(new Uri(png)) };
+        }
+        catch
+        {
+        }
+
+        if (Appearance.UseMica(this)) Root.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        Appearance.Register(this);
+        _chromeTimer = DispatcherQueue.CreateTimer();
+        _chromeTimer.Interval = TimeSpan.FromSeconds(2.5);
+        _chromeTimer.IsRepeating = false;
+        _chromeTimer.Tick += (_, _) => HideViewerChrome();
+
+        SetWindowTitle(AppName);
         if (File.Exists(AppInfo.IconPath)) AppWindow.SetIcon(AppInfo.IconPath);
         AppWindow.Resize(viewerWindow ? new Windows.Graphics.SizeInt32(1200, 820) : new Windows.Graphics.SizeInt32(1280, 860));
 
@@ -130,13 +150,60 @@ public sealed partial class MainWindow : Window
 
     private bool IsViewerVisible => ViewerPanel.Visibility == Visibility.Visible;
 
+    private void SetWindowTitle(string title)
+    {
+        Title = title;
+        AppTitleBar.Title = title;
+    }
+
+    // ---- Photo viewer chrome: shows on mouse move, fades out after a moment ----------
+
+    private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _chromeTimer;
+    private bool _pointerOnChrome;
+
+    private void ViewerPanel_PointerMoved(object sender, PointerRoutedEventArgs e)
+    {
+        ShowViewerChrome();
+        _chromeTimer.Stop();
+        _chromeTimer.Start();
+    }
+
+    private void Chrome_PointerEntered(object sender, PointerRoutedEventArgs e) => _pointerOnChrome = true;
+
+    private void Chrome_PointerExited(object sender, PointerRoutedEventArgs e) => _pointerOnChrome = false;
+
+    private void ShowViewerChrome()
+    {
+        foreach (var e in (UIElement[])[Toolbar, ThumbList, StatusBar])
+        {
+            e.Opacity = 1;
+            e.IsHitTestVisible = true;
+        }
+    }
+
+    private void HideViewerChrome()
+    {
+        // Keep it while the mouse is on it, a menu is open, or no picture is showing.
+        if (_pointerOnChrome || Toolbar.IsOpen || _current is null || !IsViewerVisible)
+        {
+            _chromeTimer.Start();
+            return;
+        }
+
+        foreach (var e in (UIElement[])[Toolbar, ThumbList, StatusBar])
+        {
+            e.Opacity = 0;
+            e.IsHitTestVisible = false;
+        }
+    }
+
     /// <summary>Shows the explorer-style browser, optionally at a folder with a file selected.</summary>
     public void ShowBrowser(string? folder = null, string? select = null)
     {
         if (IsFullScreen) ToggleFullScreen();
         ArchiveViewer.Close();
         ShowPanel(Browser);
-        Title = AppName;
+        SetWindowTitle(AppName);
 
         if (folder is not null) Browser.Navigate(folder, select);
         else if (Browser.CurrentFolder is null) Browser.Navigate(FileBrowserView.DefaultFolder);
@@ -209,7 +276,7 @@ public sealed partial class MainWindow : Window
         if (ArchiveViewer.IsOpen && file is not null && (Archives.ArchivePath.IsVirtual(file) || Archives.ArchiveStore.IsTempFile(file)))
         {
             ShowPanel(ArchiveViewer);
-            Title = $"{Path.GetFileName(ArchiveViewer.FilePath)} - {AppName}";
+            SetWindowTitle($"{Path.GetFileName(ArchiveViewer.FilePath)} - {AppName}");
             ArchiveViewer.Reveal(file);
             return;
         }
@@ -371,41 +438,41 @@ public sealed partial class MainWindow : Window
         {
             case FileKind.Pdf:
                 ShowPanel(PdfViewer);
-                Title = $"{Path.GetFileName(path)} - {AppName}";
+                SetWindowTitle($"{Path.GetFileName(path)} - {AppName}");
                 await PdfViewer.OpenAsync(path);
                 return;
             case FileKind.Text when Documents.Paged.HtmlReader.CanOpen(path):
                 ShowPanel(SlideViewer);
-                Title = $"{Path.GetFileName(path)} - {AppName}";
+                SetWindowTitle($"{Path.GetFileName(path)} - {AppName}");
                 if (await SlideViewer.OpenAsync(path)) return;
                 ShowPanel(TextViewer);
                 await TextViewer.OpenAsync(path);
                 return;
             case FileKind.Text:
                 ShowPanel(TextViewer);
-                Title = $"{Path.GetFileName(path)} - {AppName}";
+                SetWindowTitle($"{Path.GetFileName(path)} - {AppName}");
                 await TextViewer.OpenAsync(path);
                 return;
             case FileKind.Archive:
                 ShowPanel(ArchiveViewer);
-                Title = $"{Path.GetFileName(path)} - {AppName}";
+                SetWindowTitle($"{Path.GetFileName(path)} - {AppName}");
                 await ArchiveViewer.OpenAsync(path);
                 return;
             case FileKind.Media:
                 ShowPanel(MediaViewer);
-                Title = $"{Path.GetFileName(path)} - {AppName}";
+                SetWindowTitle($"{Path.GetFileName(path)} - {AppName}");
                 MediaViewer.Open(path);
                 return;
             case FileKind.Document when Documents.Slides.SlideView.CanOpen(path):
                 ShowPanel(SlideViewer);
-                Title = $"{Path.GetFileName(path)} - {AppName}";
+                SetWindowTitle($"{Path.GetFileName(path)} - {AppName}");
                 if (await SlideViewer.OpenAsync(path)) return;
                 ShowPanel(DocViewer);
                 await DocViewer.OpenAsync(path);
                 return;
             case FileKind.Document:
                 ShowPanel(DocViewer);
-                Title = $"{Path.GetFileName(path)} - {AppName}";
+                SetWindowTitle($"{Path.GetFileName(path)} - {AppName}");
                 await DocViewer.OpenAsync(path);
                 return;
         }
@@ -430,7 +497,7 @@ public sealed partial class MainWindow : Window
         {
             _current = null;
             _cache.Clear();
-            Title = AppName;
+            SetWindowTitle(AppName);
             Viewer.ShowMessage("이 폴더에는 볼 수 있는 이미지가 없어요.");
             UpdateStatus();
             return;
@@ -480,14 +547,31 @@ public sealed partial class MainWindow : Window
         if (path is null) return;
 
         int token = ++_loadToken;
-        Title = $"{Path.GetFileName(path)} - {AppName}";
+        SetWindowTitle($"{Path.GetFileName(path)} - {AppName}");
         SyncThumbSelection();
 
         LoadedImage? image = null;
         string? error = null;
+        Microsoft.Graphics.Canvas.CanvasBitmap? quick = null;
         try
         {
-            image = await _cache.Get(path);
+            var full = _cache.Get(path);
+            if (!full.IsCompleted && !IsAnimated(path))
+            {
+                // A big photo can take a moment: show a quick, smaller decode first.
+                var preview = Task.Run(() => ImageLoader.LoadScaledAsync(path, Microsoft.Graphics.Canvas.CanvasDevice.GetSharedDevice(), 1600));
+                if (await Task.WhenAny(full, preview) == preview && preview.IsCompletedSuccessfully && !full.IsCompleted && token == _loadToken)
+                {
+                    quick = preview.Result;
+                    Viewer.SetImage(quick);
+                }
+                else
+                {
+                    _ = preview.ContinueWith(static t => { if (t.IsCompletedSuccessfully) t.Result.Dispose(); }, TaskScheduler.Default);
+                }
+            }
+
+            image = await full;
         }
         catch (Exception ex)
         {
@@ -495,24 +579,30 @@ public sealed partial class MainWindow : Window
         }
 
         // A newer navigation started while this one was decoding.
-        if (token != _loadToken) return;
+        if (token != _loadToken)
+        {
+            quick?.Dispose();
+            return;
+        }
 
         _current = image;
         if (image is not null)
         {
             Viewer.SetImage(image.Bitmap);
+            Viewer.SetFrames(image.Frames);
         }
         else
         {
             Viewer.ShowMessage(DescribeError(path, error));
         }
 
+        quick?.Dispose();
         UpdateStatus();
         UpdateInfoPanel();
 
-        // Pre-decode neighbours, release everything else.
-        var keep = new List<string>(3) { path };
-        foreach (int offset in (ReadOnlySpan<int>)[1, -1])
+        // Pre-decode neighbours (two ahead in the direction you're going), release everything else.
+        var keep = new List<string>(4) { path };
+        foreach (int offset in _direction >= 0 ? (ReadOnlySpan<int>)[1, 2, -1] : (ReadOnlySpan<int>)[-1, -2, 1])
         {
             if (_nav.Peek(offset) is { } neighbour)
             {
@@ -535,7 +625,22 @@ public sealed partial class MainWindow : Window
         };
     }
 
-    private void Go(int offset) => GoTo(_nav.Index + offset);
+    private int _direction = 1;
+
+    private static bool IsAnimated(string path) => Path.GetExtension(path).ToLowerInvariant() is ".gif" or ".webp";
+
+    private void Go(int offset)
+    {
+        _direction = Math.Sign(offset);
+        if (_slideshow is not null && _nav.Files.Count > 0)
+        {
+            // The slide show goes round and round.
+            GoTo(((_nav.Index + offset) % _nav.Files.Count + _nav.Files.Count) % _nav.Files.Count);
+            return;
+        }
+
+        GoTo(_nav.Index + offset);
+    }
 
     private void GoTo(int index)
     {
@@ -751,6 +856,13 @@ public sealed partial class MainWindow : Window
 
     private void Root_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
     {
+        if (e.Key == VirtualKey.F1)
+        {
+            _ = AboutDialog.ShowAsync(Root.XamlRoot);
+            e.Handled = true;
+            return;
+        }
+
         // Full screen works the same in every viewer.
         bool alt = IsDown(VirtualKey.Menu);
         if ((e.Key == VirtualKey.Enter && alt) || e.Key == VirtualKey.F11)
@@ -831,8 +943,20 @@ public sealed partial class MainWindow : Window
             case VirtualKey.E when !ctrl:
                 _ = EditCurrentAsync();
                 break;
+            case VirtualKey.C when ctrl:
+                _ = CopyCurrentAsync();
+                break;
+            case VirtualKey.P when ctrl:
+                _ = PrintCurrentAsync();
+                break;
+            case VirtualKey.F5:
+                if (_slideshow is null) StartSlideshow(); else StopSlideshow();
+                break;
             case VirtualKey.F11:
                 ToggleFullScreen();
+                break;
+            case VirtualKey.Escape when _slideshow is not null:
+                StopSlideshow();
                 break;
             case VirtualKey.Escape when IsFullScreen:
                 ToggleFullScreen();
@@ -871,6 +995,7 @@ public sealed partial class MainWindow : Window
         if (enter && !CanGoFullScreen) return;
         AppWindow.SetPresenter(enter ? AppWindowPresenterKind.FullScreen : AppWindowPresenterKind.Overlapped);
         var chrome = enter ? Visibility.Collapsed : Visibility.Visible;
+        AppTitleBar.Visibility = chrome;
         Toolbar.Visibility = chrome;
         StatusBar.Visibility = chrome;
         ThumbList.Visibility = !enter && _thumbsVisible ? Visibility.Visible : Visibility.Collapsed;
@@ -906,7 +1031,7 @@ public sealed partial class MainWindow : Window
 
         if (IsFullScreen) ToggleFullScreen();
         ShowPanel(Editor);
-        Title = $"{Path.GetFileName(path)} (편집) - {AppName}";
+        SetWindowTitle($"{Path.GetFileName(path)} (편집) - {AppName}");
         await Editor.OpenAsync(path);
     }
 
@@ -925,7 +1050,110 @@ public sealed partial class MainWindow : Window
 
     private void Edit_Click(object sender, RoutedEventArgs e) => _ = EditCurrentAsync();
 
-    private void BackToBrowser() => BackToBrowserFrom(_nav.Current);
+    private void BackToBrowser()
+    {
+        StopSlideshow();
+        BackToBrowserFrom(_nav.Current);
+    }
+
+    // ---- Copy, print, slide show -------------------------------------------
+
+    /// <summary>Ctrl+C: the picture (for pasting into chat, Word, Paint) and the file (for pasting in Explorer).</summary>
+    private async Task CopyCurrentAsync()
+    {
+        if (_nav.Current is not { } path || _current is not { } image) return;
+        try
+        {
+            var data = new DataPackage { RequestedOperation = DataPackageOperation.Copy };
+            var png = new Windows.Storage.Streams.InMemoryRandomAccessStream();
+            await image.Bitmap.SaveAsync(png, Microsoft.Graphics.Canvas.CanvasBitmapFileFormat.Png);
+            png.Seek(0);
+            data.SetBitmap(Windows.Storage.Streams.RandomAccessStreamReference.CreateFromStream(png));
+            if (!Archives.ArchivePath.IsVirtual(path))
+            {
+                var file = await Windows.Storage.StorageFile.GetFileFromPathAsync(path);
+                data.SetStorageItems([file]);
+            }
+
+            Clipboard.SetContent(data);
+            Clipboard.Flush();
+            StatusFile.Text = "사진을 복사했어요. 다른 앱이나 탐색기에 붙여넣을 수 있어요.";
+        }
+        catch (Exception ex)
+        {
+            StatusFile.Text = $"복사하지 못했어요: {ex.Message}";
+        }
+    }
+
+    /// <summary>Ctrl+P: Windows' own "사진 인쇄" window (the one Explorer uses).</summary>
+    private async Task PrintCurrentAsync()
+    {
+        if (_nav.Current is not { } path || FileKinds.Get(path) != FileKind.Image) return;
+        StopSlideshow();
+        string file = path;
+        if (Archives.ArchivePath.TryParse(path, out var archive, out var key))
+        {
+            // A picture inside an archive: print a temporary copy.
+            byte[] bytes = await Task.Run(() => Archives.ArchiveStore.Read(archive, key));
+            string folder = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "Preview", "print")).FullName;
+            file = Path.Combine(folder, Path.GetFileName(key));
+            await File.WriteAllBytesAsync(file, bytes);
+        }
+
+        if (!PrintFile(file)) StatusFile.Text = "이 사진은 인쇄할 수 없어요. Windows에 사진 인쇄 기능이 없거나 이 형식을 지원하지 않아요.";
+    }
+
+    internal static bool PrintFile(string path)
+    {
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true, Verb = "print" })?.Dispose();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.Write($"print {path}: {ex.Message}");
+            return false;
+        }
+    }
+
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _slideshow;
+    private double _slideSeconds = 3;
+    private bool _slideFullScreen;
+
+    /// <summary>F5: full screen, next picture every few seconds; Esc stops.</summary>
+    private void StartSlideshow()
+    {
+        if (!IsViewerVisible || _nav.Files.Count < 2) return;
+        _slideshow?.Stop();
+        _slideFullScreen = !IsFullScreen;
+        if (_slideFullScreen) ToggleFullScreen();
+        _slideshow = DispatcherQueue.CreateTimer();
+        _slideshow.Interval = TimeSpan.FromSeconds(_slideSeconds);
+        _slideshow.Tick += (_, _) => Go(1);
+        _slideshow.Start();
+        StatusFile.Text = $"슬라이드 쇼: {_slideSeconds:0}초마다 넘겨요. Esc로 멈춰요.";
+    }
+
+    private void StopSlideshow()
+    {
+        if (_slideshow is null) return;
+        _slideshow.Stop();
+        _slideshow = null;
+        if (_slideFullScreen && IsFullScreen) ToggleFullScreen();
+    }
+
+    private void Slideshow_Click(object sender, RoutedEventArgs e) => StartSlideshow();
+
+    private void SlideInterval_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: string tag } && double.TryParse(tag, System.Globalization.CultureInfo.InvariantCulture, out double seconds)) _slideSeconds = seconds;
+        StartSlideshow();
+    }
+
+    private void Copy_Click(object sender, RoutedEventArgs e) => _ = CopyCurrentAsync();
+
+    private void Print_Click(object sender, RoutedEventArgs e) => _ = PrintCurrentAsync();
 
     private void BackToBrowser_Click(object sender, RoutedEventArgs e) => BackToBrowser();
 

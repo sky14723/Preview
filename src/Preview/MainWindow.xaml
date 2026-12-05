@@ -21,24 +21,41 @@
         DragOver="Root_DragOver"
         Drop="Root_Drop"
         PreviewKeyDown="Root_PreviewKeyDown">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
 
-        <browser:FileBrowserView x:Name="Browser" Visibility="Collapsed" />
+        <!-- Windows 11 style title bar: app icon and file name, drawn by the app over Mica. -->
+        <TitleBar
+            x:Name="AppTitleBar"
+            Grid.Row="0"
+            IsBackButtonVisible="False"
+            IsPaneToggleButtonVisible="False" />
 
-        <pdf:PdfView x:Name="PdfViewer" Visibility="Collapsed" />
+        <browser:FileBrowserView x:Name="Browser" Grid.Row="1" Visibility="Collapsed" />
 
-        <text:TextView x:Name="TextViewer" Visibility="Collapsed" />
+        <pdf:PdfView x:Name="PdfViewer" Grid.Row="1" Visibility="Collapsed" />
 
-        <docs:DocumentView x:Name="DocViewer" Visibility="Collapsed" />
+        <text:TextView x:Name="TextViewer" Grid.Row="1" Visibility="Collapsed" />
 
-        <slides:SlideView x:Name="SlideViewer" Visibility="Collapsed" />
+        <docs:DocumentView x:Name="DocViewer" Grid.Row="1" Visibility="Collapsed" />
 
-        <media:MediaView x:Name="MediaViewer" Visibility="Collapsed" />
+        <slides:SlideView x:Name="SlideViewer" Grid.Row="1" Visibility="Collapsed" />
 
-        <archives:ArchiveView x:Name="ArchiveViewer" Visibility="Collapsed" />
+        <media:MediaView x:Name="MediaViewer" Grid.Row="1" Visibility="Collapsed" />
 
-        <editor:ImageEditorView x:Name="Editor" Visibility="Collapsed" />
+        <archives:ArchiveView x:Name="ArchiveViewer" Grid.Row="1" Visibility="Collapsed" />
 
-        <Grid x:Name="ViewerPanel" Visibility="Collapsed">
+        <editor:ImageEditorView x:Name="Editor" Grid.Row="1" Visibility="Collapsed" />
+
+        <Grid
+            x:Name="ViewerPanel"
+            Grid.Row="1"
+            Background="#FF141414"
+            PointerMoved="ViewerPanel_PointerMoved"
+            RequestedTheme="Dark"
+            Visibility="Collapsed">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -49,8 +66,12 @@
         <CommandBar
             x:Name="Toolbar"
             Grid.Row="0"
-            HorizontalAlignment="Left"
-            Background="Transparent"
+            Canvas.ZIndex="1"
+            HorizontalAlignment="Stretch"
+            HorizontalContentAlignment="Left"
+            Background="#D91C1C1C"
+            PointerEntered="Chrome_PointerEntered"
+            PointerExited="Chrome_PointerExited"
             DefaultLabelPosition="Right"
             IsDynamicOverflowEnabled="True"
             OverflowButtonVisibility="Auto">
@@ -122,6 +143,16 @@
                     <FontIcon Glyph="&#xE70F;" />
                 </AppBarButton.Icon>
             </AppBarButton>
+            <AppBarButton Click="Copy_Click" Label="복사" ToolTipService.ToolTip="사진 복사 (Ctrl+C)">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE8C8;" />
+                </AppBarButton.Icon>
+            </AppBarButton>
+            <AppBarButton Click="Print_Click" Label="인쇄" ToolTipService.ToolTip="인쇄 (Ctrl+P)">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE749;" />
+                </AppBarButton.Icon>
+            </AppBarButton>
             <AppBarSeparator />
             <AppBarToggleButton
                 x:Name="ThumbToggle"
@@ -147,9 +178,24 @@
                     <FontIcon Glyph="&#xE740;" />
                 </AppBarButton.Icon>
             </AppBarButton>
+            <AppBarButton Label="슬라이드 쇼" ToolTipService.ToolTip="슬라이드 쇼 (F5, Esc로 멈춤)">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE786;" />
+                </AppBarButton.Icon>
+                <AppBarButton.Flyout>
+                    <MenuFlyout>
+                        <MenuFlyoutItem Click="Slideshow_Click" Text="시작 (F5)" />
+                        <MenuFlyoutSeparator />
+                        <MenuFlyoutItem Click="SlideInterval_Click" Tag="2" Text="2초마다" />
+                        <MenuFlyoutItem Click="SlideInterval_Click" Tag="3" Text="3초마다" />
+                        <MenuFlyoutItem Click="SlideInterval_Click" Tag="5" Text="5초마다" />
+                        <MenuFlyoutItem Click="SlideInterval_Click" Tag="10" Text="10초마다" />
+                    </MenuFlyout>
+                </AppBarButton.Flyout>
+            </AppBarButton>
         </CommandBar>
 
-        <Grid Grid.Row="1">
+        <Grid Grid.Row="0" Grid.RowSpan="4">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
@@ -176,6 +222,10 @@
             x:Name="ThumbList"
             Grid.Row="2"
             Height="100"
+            Canvas.ZIndex="1"
+            Background="#D91C1C1C"
+            PointerEntered="Chrome_PointerEntered"
+            PointerExited="Chrome_PointerExited"
             ContainerContentChanging="ThumbList_ContainerContentChanging"
             ScrollViewer.HorizontalScrollBarVisibility="Auto"
             ScrollViewer.HorizontalScrollMode="Enabled"
@@ -208,6 +258,10 @@
             x:Name="StatusBar"
             Grid.Row="3"
             Padding="12,4"
+            Canvas.ZIndex="1"
+            Background="#D91C1C1C"
+            PointerEntered="Chrome_PointerEntered"
+            PointerExited="Chrome_PointerExited"
             ColumnSpacing="20">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />

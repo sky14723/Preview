@@ -19,7 +19,7 @@ public sealed partial class SlideView : UserControl
 {
     public static bool CanOpen(string path) =>
         Path.GetExtension(path).ToLowerInvariant() is ".pptx" or ".pptm" or ".ppsx" or ".potx"
-        || Paged.DocxReader.CanOpen(path) || Paged.HwpxReader.CanOpen(path) || Paged.HtmlReader.CanOpen(path);
+        || Paged.DocxReader.CanOpen(path) || Paged.HwpxReader.CanOpen(path) || Paged.HwpReader.CanOpen(path) || Paged.XlsxReader.CanOpen(path) || Paged.HtmlReader.CanOpen(path);
 
     private static bool IsSlides(string path) => Path.GetExtension(path).ToLowerInvariant() is ".pptx" or ".pptm" or ".ppsx" or ".potx";
 
@@ -52,8 +52,15 @@ public sealed partial class SlideView : UserControl
     {
         if (IsSlides(path)) return PptxDocument.Open(path);
         if (Paged.HtmlReader.CanOpen(path)) return OpenHtml(path);
+        if (Paged.HwpReader.CanOpen(path))
+        {
+            var (hwp, media) = Paged.HwpReader.Read(path);
+            return new Paged.PagedDocument(hwp, Paged.Paginator.Paginate(hwp, CanvasDevice.GetSharedDevice()), media, null);
+        }
 
-        var (flow, zip) = Paged.DocxReader.CanOpen(path) ? Paged.DocxReader.Read(path) : Paged.HwpxReader.Read(path);
+        var (flow, zip) = Paged.DocxReader.CanOpen(path) ? Paged.DocxReader.Read(path)
+            : Paged.XlsxReader.CanOpen(path) ? Paged.XlsxReader.Read(path)
+            : Paged.HwpxReader.Read(path);
         try
         {
             var pages = Paged.Paginator.Paginate(flow, CanvasDevice.GetSharedDevice());
