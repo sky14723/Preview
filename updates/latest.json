@@ -1,17 +1,17 @@
 {
-  "version": "1.0.1",
-  "published": "2026-12-05T07:17:01Z",
-  "notes": "",
+  "version": "1.0.2",
+  "published": "2026-12-05T08:17:05Z",
+  "notes": "- 음악 파일을 음악 플레이어 화면으로 열어요 (앨범 자켓, 태그, 재생 막대, 볼륨)\r\n- F1: 프로그램 정보와 오픈 소스 라이선스\r\n- 새 디자인: Windows 11 제목 표시줄·Mica, 어두운 사진 뷰어, 테마 선택\r\n- 이미지 변환(형식·크기), 사진 편집 HDR 효과\r\n- 한글(hwp·hwpx)·Word 렌더링 개선, Excel(xlsx) 미리보기\r\n- 움직이는 GIF/WebP, Ctrl+C 복사, Ctrl+P 인쇄, F5 슬라이드 쇼\r\n- 텍스트 찾기(Ctrl+F, F3)",
   "files": {
     "win-x64": {
-      "url": "https://github.com/z3ro2201/Preview/releases/download/v1.0.1/Preview-1.0.1-win-x64.zip",
-      "sha256": "3d0c725c89f335515057ac829e150203e8c7f3425a5ea3b116ce4799876df4df",
-      "size": 36617069
+      "url": "https://github.com/z3ro2201/Preview/releases/download/v1.0.2/Preview-1.0.2-win-x64.zip",
+      "sha256": "185eb5239d323f92039339755cf13073eab6b2abc2db710f8ff3ebbf64fa4761",
+      "size": 37015668
     },
     "win-arm64": {
-      "url": "https://github.com/z3ro2201/Preview/releases/download/v1.0.1/Preview-1.0.1-win-arm64.zip",
-      "sha256": "4a126068ac1cedb55c91b34cd291b6b31a357cc53185912719b5d1dea042de83",
-      "size": 35905444
+      "url": "https://github.com/z3ro2201/Preview/releases/download/v1.0.2/Preview-1.0.2-win-arm64.zip",
+      "sha256": "8650e44a048887f9d9529461c083aa4249d76a97ccd5214671fbc36778f3ae9a",
+      "size": 36273712
     }
   }
 }
