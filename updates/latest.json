@@ -1,17 +1,17 @@
 {
-  "version": "1.0.3",
-  "published": "2026-12-05T09:04:28Z",
-  "notes": "**새 기능**\r\n1. 음악 전용 플레이어 창 (재생 목록, 가사, 셔플·반복, 항상 위)\r\n2. Windows가 직접 못 트는 영상·음악을 처음 열면 FFmpeg(LGPL)를 자동으로 한 번 내려받아 변환해요 (설치나 관리자 권한 필요 없음)\r\n\r\n**수정**\r\n1. 폴더 트리에서 드라이브를 옮겨 다니면 파일 목록 창이 꺼지던 문제\r\n2. 창 제목이 닫기 버튼과 겹치던 문제\r\n3. 음악 태그의 연도가 이상한 값으로 보이던 문제\r\n\r\n**기타**\r\n1. 영상 변환 인코더를 Windows 기본 인코더(h264_mf)로 변경\r\n2. F1 정보에 FFmpeg 라이선스 추가",
+  "version": "1.0.4",
+  "published": "2026-12-05T09:38:06Z",
+  "notes": "** 수정 **\r\n1. 닫기 버튼 누르면 트레이로 계속 실행할지 혹은 프로그램을 종료할지 선택 가능하도록 수정\r\n2. 곡제목, 가수명, 앨범명 정보가 각각 넘치지 않고 한줄로 표시되게 하고 흐르는 글자로 수정\r\n3. ⋯ 메뉴에서 반복(한 곡/전체/안 함)과 랜덤 재생 설정",
   "files": {
     "win-x64": {
-      "url": "https://github.com/sky14723/Preview/releases/download/v1.0.3/Preview-1.0.3-win-x64.zip",
-      "sha256": "9773fe1d270d9f5fe7db587ad0dcf84191a3d28a56df2f659ee6331aa3ad6bdf",
-      "size": 37228148
+      "url": "https://github.com/sky14723/Preview/releases/download/v1.0.4/Preview-1.0.4-win-x64.zip",
+      "sha256": "01b5c46833691004ee3c72fbe3d8bb9f34816aacdcd54f63b992918e8c956289",
+      "size": 37308106
     },
     "win-arm64": {
-      "url": "https://github.com/sky14723/Preview/releases/download/v1.0.3/Preview-1.0.3-win-arm64.zip",
-      "sha256": "531ff9e5c67b4c7caa4b8b9f201f6de70c02de3ab9fd4138f4a558974516fe20",
-      "size": 36480225
+      "url": "https://github.com/sky14723/Preview/releases/download/v1.0.4/Preview-1.0.4-win-arm64.zip",
+      "sha256": "57b477b005570bad92b5aa03bb740d2bcaecfb31e753a64b3bd6041c8bf87d58",
+      "size": 36556390
     }
   }
 }
