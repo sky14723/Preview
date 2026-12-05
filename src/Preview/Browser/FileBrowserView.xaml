@@ -375,6 +375,69 @@
                 SelectionChanged="Items_SelectionChanged"
                 SelectionMode="Extended" />
 
+            <GridView
+                x:Name="SmallView"
+                Grid.Column="1"
+                Padding="8"
+                Background="Transparent"
+                ContainerContentChanging="Items_ContainerContentChanging"
+                ContextRequested="Items_ContextRequested"
+                DoubleTapped="Items_DoubleTapped"
+                IsItemClickEnabled="False"
+                ItemTemplate="{StaticResource RowTemplate}"
+                KeyDown="Items_KeyDown"
+                SelectionChanged="Items_SelectionChanged"
+                SelectionMode="Extended"
+                Visibility="Collapsed" />
+
+            <GridView
+                x:Name="ListModeView"
+                Grid.Column="1"
+                Padding="8"
+                Background="Transparent"
+                ContainerContentChanging="Items_ContainerContentChanging"
+                ContextRequested="Items_ContextRequested"
+                DoubleTapped="Items_DoubleTapped"
+                IsItemClickEnabled="False"
+                ItemTemplate="{StaticResource RowTemplate}"
+                KeyDown="Items_KeyDown"
+                SelectionChanged="Items_SelectionChanged"
+                SelectionMode="Extended"
+                Visibility="Collapsed"
+                ItemsPanel="{StaticResource ColumnsPanel}"
+                ScrollViewer.HorizontalScrollMode="Enabled"
+                ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                ScrollViewer.VerticalScrollMode="Disabled"
+                ScrollViewer.VerticalScrollBarVisibility="Disabled" />
+
+            <GridView
+                x:Name="TileView"
+                Grid.Column="1"
+                Padding="8"
+                Background="Transparent"
+                ContainerContentChanging="Items_ContainerContentChanging"
+                ContextRequested="Items_ContextRequested"
+                DoubleTapped="Items_DoubleTapped"
+                IsItemClickEnabled="False"
+                ItemTemplate="{StaticResource TileTemplate}"
+                KeyDown="Items_KeyDown"
+                SelectionChanged="Items_SelectionChanged"
+                SelectionMode="Extended"
+                Visibility="Collapsed" />
+
+            <ListView
+                x:Name="ContentView"
+                Grid.Column="1"
+                Background="Transparent"
+                ContainerContentChanging="Items_ContainerContentChanging"
+                ContextRequested="Items_ContextRequested"
+                DoubleTapped="Items_DoubleTapped"
+                ItemTemplate="{StaticResource ContentTemplate}"
+                KeyDown="Items_KeyDown"
+                SelectionChanged="Items_SelectionChanged"
+                SelectionMode="Extended"
+                Visibility="Collapsed" />
+
             <!-- Details -->
             <Grid x:Name="DetailsPanel" Grid.Column="1" Visibility="Collapsed">
                 <Grid.RowDefinitions>

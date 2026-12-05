@@ -67,7 +67,19 @@ public sealed partial class FileBrowserView : UserControl
 
     public string? CurrentFolder => _current;
 
-    private ListViewBase ActiveList => _mode is BrowserViewMode.Details or BrowserViewMode.Content ? DetailsView : IconView;
+    private ListViewBase ActiveList => ListFor(_mode);
+
+    private ListViewBase ListFor(BrowserViewMode mode) => mode switch
+    {
+        BrowserViewMode.Small => SmallView,
+        BrowserViewMode.List => ListModeView,
+        BrowserViewMode.Tiles => TileView,
+        BrowserViewMode.Details => DetailsView,
+        BrowserViewMode.Content => ContentView,
+        _ => IconView,
+    };
+
+    private ListViewBase[] AllLists => [IconView, SmallView, ListModeView, TileView, DetailsView, ContentView];
 
     public static string DefaultFolder
     {
@@ -122,8 +134,8 @@ public sealed partial class FileBrowserView : UserControl
         if (token != _loadToken) return;
 
         _items = new ObservableCollection<FileEntry>(entries);
-        IconView.ItemsSource = _items;
-        DetailsView.ItemsSource = _items;
+        // Only the list on screen gets the items, so hidden lists don't load thumbnails.
+        foreach (var list in AllLists) list.ItemsSource = ReferenceEquals(list, ActiveList) ? _items : null;
         StatusText.Text = error ?? string.Empty;
         UpdateSelectionInfo();
         EmptyText.Visibility = entries.Count == 0 && error is null ? Visibility.Visible : Visibility.Collapsed;

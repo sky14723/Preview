@@ -31,7 +31,7 @@ internal static class CrashLog
             int choice = ErrorDialog.Show(
                 AppInfo.DisplayName,
                 $"{AppInfo.DisplayName} 앱에 문제가 있어서 프로그램을 종료해야 합니다.",
-                "진행할 수 없습니다. 불편을 끼쳐드려서 죄송합니다.\n\n어떤 작업 중이었다면, 작업 중이던 정보를 잃게 될 수도 있습니다.",
+                "불편을 끼쳐드려서 죄송합니다.\n\n어떤 작업 중이었다면, 작업 중이던 정보를 잃게 될 수도 있습니다.",
                 [
                     new ErrorDialog.Choice(ContinueId, "계속 사용"),
                     new ErrorDialog.Choice(RestartId, "프로그램 다시 시작"),
@@ -57,7 +57,7 @@ internal static class CrashLog
             int choice = ErrorDialog.Show(
                 AppInfo.DisplayName,
                 $"{AppInfo.DisplayName} 앱에 문제가 있어서 프로그램을 종료해야 합니다.",
-                "진행할 수 없습니다. 불편을 끼쳐드려서 죄송합니다.\n\n어떤 작업 중이었다면, 작업 중이던 정보를 잃게 될 수도 있습니다.",
+                "불편을 끼쳐드려서 죄송합니다.\n\n어떤 작업 중이었다면, 작업 중이던 정보를 잃게 될 수도 있습니다.",
                 [
                     new ErrorDialog.Choice(RestartId, "프로그램 다시 시작"),
                     new ErrorDialog.Choice(CloseId, "프로그램 닫기"),

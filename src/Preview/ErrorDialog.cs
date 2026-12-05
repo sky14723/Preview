@@ -189,7 +189,7 @@ internal static unsafe partial class ErrorDialog
         string? expanded = string.IsNullOrWhiteSpace(details) ? null : details.Trim();
         if (hasLog)
         {
-            string link = $"<a href=\"{logPath}\">오류 기록 열기</a> (메모장 같은 텍스트 앱으로 열려요)";
+            string link = $"<a href=\"{logPath}\">오류 내용 보기</a>";
             expanded = expanded is null ? link : $"{expanded}\n\n{link}";
         }
 
