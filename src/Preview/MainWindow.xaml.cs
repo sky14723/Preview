@@ -58,6 +58,10 @@ public sealed partial class MainWindow : Window
         Editor.OwnerWindow = AppWindow.Id;
         Editor.CloseRequested += (_, saved) => _ = LeaveEditorAsync(saved);
         DocViewer.AttachWindow(Microsoft.UI.Win32Interop.GetWindowFromWindowId(AppWindow.Id));
+        AppWindow.Changed += (_, args) =>
+        {
+            if (args.DidPositionChange || args.DidSizeChange || args.DidPresenterChange) DocViewer.RefreshPlacement();
+        };
         Closed += (_, _) =>
         {
             _cache.Clear();

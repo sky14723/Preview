@@ -72,6 +72,19 @@ internal static unsafe partial class ShellNative
     public const int ASSOCSTR_SHELLEXTENSION = 16;
 
     public const uint WS_CHILD = 0x40000000;
+    public const uint WS_POPUP = 0x80000000;
+    public const uint WS_EX_TOOLWINDOW = 0x00000080;
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct POINT
+    {
+        public int X;
+        public int Y;
+    }
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool ClientToScreen(nint hWnd, ref POINT lpPoint);
     public const uint WS_VISIBLE = 0x10000000;
     public const uint WS_CLIPCHILDREN = 0x02000000;
     public const uint WS_CLIPSIBLINGS = 0x04000000;

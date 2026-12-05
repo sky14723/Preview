@@ -243,20 +243,25 @@ public sealed partial class DocumentView : UserControl
         DestroyHostWindow();
     }
 
+    /// <summary>
+    /// The handler draws into an owned pop-up window placed over the document area. A child window
+    /// would be covered again by WinUI's own content window whenever it repaints; an owned window always
+    /// stays above its owner, moves with it and hides when it is minimised.
+    /// </summary>
     private RECT CreateHostWindow()
     {
         DestroyHostWindow();
-        var (x, y, w, h) = HostBounds();
+        var (x, y, w, h) = ScreenBounds();
         _hostHwnd = ShellNative.CreateWindowEx(
-            0, "STATIC", null,
-            ShellNative.WS_CHILD | ShellNative.WS_VISIBLE | ShellNative.WS_CLIPCHILDREN | ShellNative.WS_CLIPSIBLINGS,
+            ShellNative.WS_EX_TOOLWINDOW, "STATIC", null,
+            ShellNative.WS_POPUP | ShellNative.WS_VISIBLE | ShellNative.WS_CLIPCHILDREN,
             x, y, w, h, _parentHwnd, 0, 0, 0);
-
-        // WinUI draws its content in its own child window; put ours above it or it stays hidden.
-        ShellNative.SetWindowPos(_hostHwnd, ShellNative.HWND_TOP, x, y, w, h, ShellNative.SWP_SHOWWINDOW | ShellNative.SWP_NOACTIVATE);
-        Diagnostics.Write($"host hwnd=0x{_hostHwnd:X} parent=0x{_parentHwnd:X} bounds=({x},{y},{w},{h})");
+        Diagnostics.Write($"host popup=0x{_hostHwnd:X} owner=0x{_parentHwnd:X} screen=({x},{y},{w},{h})");
         return new RECT(0, 0, w, h);
     }
+
+    /// <summary>Keeps the pop-up over the document area. Called on layout changes and when the window moves.</summary>
+    public void RefreshPlacement() => UpdateHostBounds();
 
     private void DestroyHostWindow()
     {
@@ -285,11 +290,19 @@ public sealed partial class DocumentView : UserControl
                 Math.Max(1, (int)Math.Round(Host.ActualWidth * scale)), Math.Max(1, (int)Math.Round(Host.ActualHeight * scale)));
     }
 
+    private (int X, int Y, int W, int H) ScreenBounds()
+    {
+        var (x, y, w, h) = HostBounds();
+        var origin = new ShellNative.POINT { X = x, Y = y };
+        ShellNative.ClientToScreen(_parentHwnd, ref origin);
+        return (origin.X, origin.Y, w, h);
+    }
+
     private void UpdateHostBounds()
     {
         if (_hostHwnd == 0) return;
-        var (x, y, w, h) = HostBounds();
-        ShellNative.SetWindowPos(_hostHwnd, ShellNative.HWND_TOP, x, y, w, h, ShellNative.SWP_NOACTIVATE);
+        var (x, y, w, h) = ScreenBounds();
+        ShellNative.SetWindowPos(_hostHwnd, 0, x, y, w, h, ShellNative.SWP_NOZORDER | ShellNative.SWP_NOACTIVATE);
         if (_handler is not null)
         {
             var rect = new RECT(0, 0, w, h);
