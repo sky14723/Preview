@@ -523,7 +523,8 @@ public static class SlideRenderer
                     var rect = new Rect(colX[c], rowY[r], colX[c2] - colX[c], rowY[r2] - rowY[r]);
                     if (cell.Fill is { } fill) FillRect(ds, rect, fill, images);
                     else gridColor = Color.FromArgb(255, 160, 160, 160);
-                    ds.DrawRectangle(rect, table.BorderColor ?? gridColor, table.BorderColor is null ? 1 : 0.5f);
+                    if (cell.Borders is { } borders) DrawCellBorders(ds, rect, borders);
+                    else ds.DrawRectangle(rect, table.BorderColor ?? gridColor, table.BorderColor is null ? 1 : 0.5f);
                     if (cell.Text is { IsEmpty: false } text)
                     {
                         using (ds.CreateLayer(1, rect)) DrawText(ds, text, rect);
@@ -533,6 +534,29 @@ public static class SlideRenderer
                 c++;
             }
         }
+    }
+
+    private static void DrawCellBorders(CanvasDrawingSession ds, Rect r, CellBorders b)
+    {
+        void Line(BorderLine? line, double x1, double y1, double x2, double y2)
+        {
+            if (line is null) return;
+            float w = (float)Math.Max(0.5, line.Width);
+            if (line.Dash)
+            {
+                using var style = new Microsoft.Graphics.Canvas.Geometry.CanvasStrokeStyle { DashStyle = Microsoft.Graphics.Canvas.Geometry.CanvasDashStyle.Dash };
+                ds.DrawLine((float)x1, (float)y1, (float)x2, (float)y2, line.Color, w, style);
+            }
+            else
+            {
+                ds.DrawLine((float)x1, (float)y1, (float)x2, (float)y2, line.Color, w);
+            }
+        }
+
+        Line(b.Top, r.Left, r.Top, r.Right, r.Top);
+        Line(b.Bottom, r.Left, r.Bottom, r.Right, r.Bottom);
+        Line(b.Left, r.Left, r.Top, r.Left, r.Bottom);
+        Line(b.Right, r.Right, r.Top, r.Right, r.Bottom);
     }
 
     // ---- Text -------------------------------------------------------------------

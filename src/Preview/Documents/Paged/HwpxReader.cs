@@ -58,6 +58,10 @@ public static class HwpxReader
         private readonly Dictionary<string, CharShape> _chars = new(StringComparer.Ordinal);
         private readonly Dictionary<string, ParaShape> _paras = new(StringComparer.Ordinal);
         private readonly Dictionary<string, Color> _fills = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, CellBorders> _borders = new(StringComparer.Ordinal);
+        private readonly List<FlowBlock> _endnotes = [];
+        private int _noteNumber;
+        private int _currentNote;
         private readonly Dictionary<string, string> _binItems = new(StringComparer.Ordinal);
         private readonly Dictionary<string, (string ParaPr, string CharPr)> _styles = new(StringComparer.Ordinal);
         private readonly FlowDocument _doc = new();
@@ -188,12 +192,29 @@ public static class HwpxReader
                 if (Attr(bf, "id") is not { } id) continue;
                 var brush = bf.Descendants().FirstOrDefault(e => e.Name.LocalName == "winBrush");
                 if (ParseColor(Attr(brush, "faceColor")) is { } c) _fills[id] = c;
+                _borders[id] = new CellBorders
+                {
+                    Left = Border(Kid(bf, "leftBorder")),
+                    Right = Border(Kid(bf, "rightBorder")),
+                    Top = Border(Kid(bf, "topBorder")),
+                    Bottom = Border(Kid(bf, "bottomBorder")),
+                };
             }
 
             foreach (var st in head.Descendants().Where(e => e.Name.LocalName == "style"))
             {
                 if (Attr(st, "id") is { } id) _styles[id] = (Attr(st, "paraPrIDRef") ?? "0", Attr(st, "charPrIDRef") ?? "0");
             }
+        }
+
+        /// <summary>&lt;hh:leftBorder type="SOLID" width="0.12 mm" color="#000000"/&gt;; NONE is no line.</summary>
+        private static BorderLine? Border(XElement? e)
+        {
+            string? type = Attr(e, "type");
+            if (e is null || type is null or "NONE") return null;
+            string width = Attr(e, "width") ?? "0.12 mm";
+            double mm = Num(new string(width.TakeWhile(ch => char.IsDigit(ch) || ch == '.').ToArray()), 0.12);
+            return new BorderLine(ParseColor(Attr(e, "color")) ?? Color.FromArgb(255, 0, 0, 0), Math.Max(0.5, mm * 72 / 25.4), type is "DASH" or "DOT" or "DASH_DOT" or "DASH_DOT_DOT" or "LONG_DASH" or "CIRCLE");
         }
 
         private static string Font(string face) => face switch
@@ -214,6 +235,12 @@ public static class HwpxReader
                 foreach (var p in Kids(sec, "p")) ReadParagraph(p, _doc.Blocks, inTable: false);
             }
 
+            if (_endnotes.Count > 0)
+            {
+                _doc.Blocks.Add(new FlowParagraph(new TextParagraph { EmptySize = 10 }));
+                _doc.Blocks.AddRange(_endnotes);
+            }
+
             return _doc;
         }
 
@@ -223,12 +250,15 @@ public static class HwpxReader
             var shape = _paras.TryGetValue(paraId, out var ps) ? ps : new ParaShape(TextAlign.Left, 0, 0, 0, 0, 1.6, true);
             var para = NewParagraph(shape, inTable);
             bool pageBreak = Attr(p, "pageBreak") == "1";
+            if (Attr(p, "columnBreak") == "1" && !inTable) blocks.Add(new FlowColumnBreak());
             double maxSize = 0;
+            List<TextParagraph>? notes = null;
 
             void Flush()
             {
                 if (para.Runs.Count == 0) return;
-                blocks.Add(new FlowParagraph(para) { PageBreakBefore = pageBreak });
+                blocks.Add(new FlowParagraph(para) { PageBreakBefore = pageBreak, Footnotes = notes });
+                notes = null;
                 pageBreak = false;
                 para = NewParagraph(shape, inTable);
                 para.SpaceBefore = 0;
@@ -274,6 +304,9 @@ public static class HwpxReader
                             }
 
                             break;
+                        case "ctrl":
+                            foreach (var ctrl in child.Elements()) ReadControl(ctrl, proto, para, blocks, inTable, ref notes);
+                            break;
                         case "tbl":
                             Flush();
                             blocks.Add(ReadTable(child));
@@ -281,6 +314,10 @@ public static class HwpxReader
                         case "pic":
                             Flush();
                             AddPicture(child, shape.Align, blocks);
+                            break;
+                        case "rect" or "ellipse" when Kid(child, "drawText") is not null:
+                            Flush();
+                            AddTextBox(child, shape.Align, blocks);
                             break;
                         case "rect" or "ellipse" or "polygon" or "container":
                             // Text boxes: show their text in place.
@@ -302,8 +339,182 @@ public static class HwpxReader
             bool hadObject = Kids(p, "run").Any(r => r.Elements().Any(e => e.Name.LocalName is "tbl" or "pic" or "rect" or "ellipse" or "polygon" or "container"));
             if (para.Runs.Count > 0 || !hadObject)
             {
-                blocks.Add(new FlowParagraph(para) { PageBreakBefore = pageBreak });
+                blocks.Add(new FlowParagraph(para) { PageBreakBefore = pageBreak, Footnotes = notes });
             }
+            else if (notes is not null && blocks.LastOrDefault(b => b is FlowParagraph) is FlowParagraph last)
+            {
+                (last.Footnotes ??= []).AddRange(notes);
+            }
+        }
+
+        private static TextRun Superscript(TextRun proto, string text) => new()
+        {
+            Text = text,
+            Size = proto.Size,
+            Bold = proto.Bold,
+            Italic = proto.Italic,
+            Color = proto.Color,
+            FontFamily = proto.FontFamily,
+            EastAsianFontFamily = proto.EastAsianFontFamily,
+            Baseline = 0.3,
+        };
+
+        /// <summary>Paragraphs of a header, footer or note body (tables inside are skipped).</summary>
+        private List<TextParagraph> SubParagraphs(XElement owner)
+        {
+            var inner = new List<FlowBlock>();
+            foreach (var p in Kid(owner, "subList")?.Elements().Where(e => e.Name.LocalName == "p") ?? [])
+            {
+                ReadParagraph(p, inner, inTable: true);
+            }
+
+            return inner.OfType<FlowParagraph>().Select(fp => fp.Paragraph).ToList();
+        }
+
+        /// <summary>Controls inside a run: columns, header/footer, page number, notes and auto numbers.</summary>
+        private void ReadControl(XElement ctrl, TextRun proto, TextParagraph para, List<FlowBlock> blocks, bool inTable, ref List<TextParagraph>? notes)
+        {
+            switch (ctrl.Name.LocalName)
+            {
+                case "colPr" when !inTable:
+                    blocks.Add(new FlowColumns { Count = Math.Max(1, (int)Num(Attr(ctrl, "colCount"), 1)), Gap = Pt(Attr(ctrl, "sameGap"), 22.7) });
+                    break;
+                case "header" or "footer":
+                {
+                    string apply = Attr(ctrl, "applyPageType") ?? "BOTH";
+                    var target = ctrl.Name.LocalName == "header" ? _doc.Header : _doc.Footer;
+                    if (apply == "EVEN" || target.Count > 0) break;
+                    target.AddRange(SubParagraphs(ctrl));
+                    break;
+                }
+
+                case "pageNum":
+                {
+                    _doc.PageNumber = Attr(ctrl, "pos") switch
+                    {
+                        "TOP_LEFT" => PageNumberPosition.TopLeft,
+                        "TOP_CENTER" => PageNumberPosition.TopCenter,
+                        "TOP_RIGHT" or "OUTSIDE_TOP" => PageNumberPosition.TopRight,
+                        "BOTTOM_LEFT" => PageNumberPosition.BottomLeft,
+                        "BOTTOM_CENTER" => PageNumberPosition.BottomCenter,
+                        "BOTTOM_RIGHT" or "OUTSIDE_BOTTOM" => PageNumberPosition.BottomRight,
+                        _ => PageNumberPosition.None,
+                    };
+                    string side = Attr(ctrl, "sideChar") ?? string.Empty;
+                    _doc.PageNumberFormat = side.Length > 0 ? $"{side} {{0}} {side}" : "{0}";
+                    break;
+                }
+
+                case "footNote" or "endNote":
+                {
+                    int number = ++_noteNumber;
+                    para.Runs.Add(Superscript(proto, number.ToString(CultureInfo.InvariantCulture)));
+                    int saved = _currentNote;
+                    _currentNote = number;
+                    var body = SubParagraphs(ctrl);
+                    _currentNote = saved;
+                    foreach (var np in body)
+                    {
+                        for (int i = 0; i < np.Runs.Count; i++)
+                        {
+                            if (np.Runs[i].Size > 9) np.Runs[i] = Resize(np.Runs[i], Math.Max(8, np.Runs[i].Size * 0.9));
+                        }
+                    }
+
+                    if (body.Count > 0 && !body[0].Runs.Any(r => r.Text.Contains(number.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)))
+                    {
+                        body[0].Runs.Insert(0, Superscript(proto, number.ToString(CultureInfo.InvariantCulture)));
+                    }
+
+                    if (ctrl.Name.LocalName == "footNote") (notes ??= []).AddRange(body);
+                    else _endnotes.AddRange(body.Select(b => (FlowBlock)new FlowParagraph(b)));
+                    break;
+                }
+
+                case "autoNum":
+                    switch (Attr(ctrl, "numType"))
+                    {
+                        case "PAGE":
+                            para.Runs.Add(proto.WithText(FlowTokens.Page));
+                            break;
+                        case "TOTAL_PAGE":
+                            para.Runs.Add(proto.WithText(FlowTokens.TotalPages));
+                            break;
+                        case "FOOTNOTE" or "ENDNOTE" when _currentNote > 0:
+                            para.Runs.Add(Superscript(proto, _currentNote.ToString(CultureInfo.InvariantCulture)));
+                            break;
+                    }
+
+                    break;
+            }
+        }
+
+        private static TextRun Resize(TextRun r, double size) => new()
+        {
+            Text = r.Text,
+            Size = size,
+            Bold = r.Bold,
+            Italic = r.Italic,
+            Underline = r.Underline,
+            Strike = r.Strike,
+            Color = r.Color,
+            FontFamily = r.FontFamily,
+            EastAsianFontFamily = r.EastAsianFontFamily,
+            Baseline = r.Baseline,
+        };
+
+        /// <summary>Where an object sits: inline in the text, or floating relative to the paper, page or paragraph.</summary>
+        private (bool Floating, bool Behind, FlowAnchor V, FlowAnchor H, double X, double Y, TextAlign Align) Position(XElement obj, TextAlign paragraphAlign)
+        {
+            var pos = Kid(obj, "pos");
+            bool inline = Attr(pos, "treatAsChar") == "1";
+            string wrap = Attr(obj, "textWrap") ?? "TOP_AND_BOTTOM";
+            bool floating = !inline && wrap is "BEHIND_TEXT" or "IN_FRONT_OF_TEXT";
+            static FlowAnchor Anchor(string? v) => v switch { "PAPER" => FlowAnchor.Paper, "PAGE" => FlowAnchor.Page, _ => FlowAnchor.Paragraph };
+            var align = inline ? paragraphAlign : Attr(pos, "horzAlign") switch
+            {
+                "CENTER" => TextAlign.Center,
+                "RIGHT" or "OUTSIDE" => TextAlign.Right,
+                _ => TextAlign.Left,
+            };
+            return (floating, wrap == "BEHIND_TEXT", Anchor(Attr(pos, "vertRelTo")), Anchor(Attr(pos, "horzRelTo")), inline ? 0 : Pt(Attr(pos, "horzOffset")), inline ? 0 : Pt(Attr(pos, "vertOffset")), align);
+        }
+
+        private void AddTextBox(XElement shape, TextAlign align, List<FlowBlock> blocks)
+        {
+            var size = Kid(shape, "sz") ?? Kid(shape, "curSz");
+            double w = Pt(Attr(size, "width"), 100), h = Pt(Attr(size, "height"), 40);
+            var drawText = Kid(shape, "drawText")!;
+            var margin = Kid(drawText, "textMargin");
+            var body = new TextBody
+            {
+                InsetLeft = Pt(Attr(margin, "left"), 2.8),
+                InsetRight = Pt(Attr(margin, "right"), 2.8),
+                InsetTop = Pt(Attr(margin, "top"), 1.4),
+                InsetBottom = Pt(Attr(margin, "bottom"), 1.4),
+                Anchor = Attr(Kid(drawText, "subList"), "vertAlign") switch { "CENTER" => TextAnchor.Middle, "BOTTOM" => TextAnchor.Bottom, _ => TextAnchor.Top },
+            };
+            body.Paragraphs.AddRange(SubParagraphs(drawText));
+            var line = Kid(shape, "lineShape");
+            bool hasLine = line is not null && Attr(line, "style") is not (null or "NONE");
+            var brush = shape.Descendants().FirstOrDefault(e => e.Name.LocalName == "winBrush");
+            var p = Position(shape, align);
+            blocks.Add(new FlowBox
+            {
+                Text = body,
+                Fill = ParseColor(Attr(brush, "faceColor")),
+                Line = hasLine ? ParseColor(Attr(line, "color")) ?? Color.FromArgb(255, 0, 0, 0) : null,
+                LineWidth = hasLine ? Math.Max(0.5, Pt(Attr(line, "width"), 0.33)) : 0,
+                Width = w,
+                Height = h,
+                Floating = p.Floating,
+                Behind = p.Behind,
+                VerticalAnchor = p.V,
+                HorizontalAnchor = p.H,
+                X = p.X,
+                Y = p.Y,
+                Align = p.Align,
+            });
         }
 
         private static TextParagraph NewParagraph(ParaShape shape, bool inTable) => new()
@@ -333,6 +544,8 @@ public static class HwpxReader
                 _doc.MarginRight = Pt(Attr(m, "right"), 85);
                 _doc.MarginTop = Pt(Attr(m, "top"), 56.7) + Pt(Attr(m, "header"), 0);
                 _doc.MarginBottom = Pt(Attr(m, "bottom"), 42.5) + Pt(Attr(m, "footer"), 0);
+                _doc.HeaderTop = Pt(Attr(m, "top"), 56.7);
+                _doc.FooterBottom = Pt(Attr(m, "bottom"), 42.5);
             }
 
             _pageSet = true;
@@ -345,7 +558,14 @@ public static class HwpxReader
             var size = Kid(pic, "curSz") ?? Kid(pic, "sz") ?? Kid(pic, "orgSz");
             double w = Pt(Attr(size, "width"), 100), h = Pt(Attr(size, "height"), 100);
             if (w <= 0 || h <= 0) return;
-            blocks.Add(new FlowImage { MediaPath = href, Width = w, Height = h, Align = align });
+            var p = Position(pic, align);
+            if (p.Floating)
+            {
+                blocks.Add(new FlowBox { MediaPath = href, Width = w, Height = h, Floating = true, Behind = p.Behind, VerticalAnchor = p.V, HorizontalAnchor = p.H, X = p.X, Y = p.Y, Align = p.Align });
+                return;
+            }
+
+            blocks.Add(new FlowImage { MediaPath = href, Width = w, Height = h, Align = p.Align });
         }
 
         private FlowTable ReadTable(XElement tbl)
@@ -387,6 +607,7 @@ public static class HwpxReader
                         GridSpan = colSpan,
                         RowSpan = rowSpan,
                         Fill = Attr(tc, "borderFillIDRef") is { } bf && _fills.TryGetValue(bf, out var fill) ? fill : null,
+                        Borders = Attr(tc, "borderFillIDRef") is { } bb && _borders.TryGetValue(bb, out var borders) ? borders : null,
                         Anchor = Attr(subList, "vertAlign") switch { "CENTER" => TextAnchor.Middle, "BOTTOM" => TextAnchor.Bottom, _ => TextAnchor.Top },
                     };
                     var inner = new List<FlowBlock>();
