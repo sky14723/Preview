@@ -8,7 +8,7 @@ namespace Preview;
 /// <summary>F1: program information plus the licenses of the open-source components shipped with the app.</summary>
 public static class AboutDialog
 {
-    private const string RepoUrl = "https://github.com/z3ro2201/Preview";
+    private const string RepoUrl = "https://github.com/sky14723/Preview";
 
     private sealed record Component(string Name, string Version, string License, string Url, string File, string? Note = null);
 
@@ -63,7 +63,7 @@ public static class AboutDialog
         var titles = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 2 };
         titles.Children.Add(new TextBlock { Text = AppInfo.DisplayName, FontSize = 22, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
         titles.Children.Add(new TextBlock { Text = $"버전 {Update.UpdateService.CurrentText} ({System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant()})", Opacity = 0.75 });
-        titles.Children.Add(new TextBlock { Text = $"© {DateTime.Now.Year} z3ro2201", Opacity = 0.75, FontSize = 12 });
+        titles.Children.Add(new TextBlock { Text = $"© {DateTime.Now.Year} sky14723", Opacity = 0.75, FontSize = 12 });
         header.Children.Add(titles);
         panel.Children.Add(header);
 

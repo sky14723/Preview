@@ -14,7 +14,7 @@ public sealed record UpdateInfo(Version Version, string Notes, Uri Url, string S
 /// </summary>
 public static class UpdateService
 {
-    public const string ManifestUrl = "https://raw.githubusercontent.com/z3ro2201/Preview/main/updates/latest.json";
+    public const string ManifestUrl = "https://raw.githubusercontent.com/sky14723/Preview/main/updates/latest.json";
     private const string SettingsKey = @"Software\Preview\Update";
     private const string UpdaterName = "PreviewUpdater.exe";
 

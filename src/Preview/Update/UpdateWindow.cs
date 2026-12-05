@@ -14,7 +14,7 @@ namespace Preview.Update;
 public sealed partial class UpdateWindow : Window
 {
     public const string Argument = "--update";
-    private const string ReleasesUrl = "https://github.com/z3ro2201/Preview/releases";
+    private const string ReleasesUrl = "https://github.com/sky14723/Preview/releases";
 
     private static UpdateWindow? s_open;
 
