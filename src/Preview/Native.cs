@@ -12,6 +12,11 @@ internal static partial class Native
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static partial bool SetForegroundWindow(nint hWnd);
 
+    /// <summary>Lets a process we just started take the foreground (Windows blocks it otherwise).</summary>
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool AllowSetForegroundWindow(int processId);
+
     internal const int SHCNE_ASSOCCHANGED = 0x08000000;
 
     [LibraryImport("shell32.dll")]

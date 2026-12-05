@@ -116,6 +116,20 @@ internal static partial class Watchdog
 
     private static void Report(int pid, string marker, int? exitCode)
     {
+        string[] args = [];
+        try
+        {
+            string argsFile = CrashMonitor.ArgsFile(pid);
+            if (File.Exists(argsFile)) args = File.ReadAllLines(argsFile);
+            File.Delete(argsFile);
+        }
+        catch (Exception)
+        {
+        }
+
+        // Which window was it?
+        string? file = args.Length >= 2 && args[0] == App.ViewerArgument ? args[1] : args.Length == 1 ? args[0] : null;
+        string which = file is null ? "파일 목록 창" : $"\"{Path.GetFileName(file)}\" 창";
         string reason = string.Empty;
         try
         {
@@ -139,8 +153,8 @@ internal static partial class Watchdog
         };
 
         Diagnostics.Write($"watchdog: pid {pid} ended without clean exit, code {exitCode?.ToString("X8") ?? "?"} {reason}");
-        string text = $"{what}\n\n" + (reason.Length > 0 ? $"마지막 오류: {reason}\n\n" : string.Empty)
-            + $"기록: {CrashLog.FilePath}\n\n{AppInfo.DisplayName}을(를) 다시 시작할까요?";
+        string text = $"{which}: {what}\n\n" + (reason.Length > 0 ? $"마지막 오류: {reason}\n\n" : string.Empty)
+            + $"기록: {CrashLog.FilePath}\n\n" + (file is null ? $"{AppInfo.DisplayName}을(를) 다시 시작할까요?" : "이 파일을 다시 열까요?");
 
         // MB_YESNO | MB_ICONERROR | MB_SETFOREGROUND | MB_TOPMOST
         int answer = MessageBox(0, text, $"{AppInfo.DisplayName} 오류 알림", 0x4 | 0x10 | 0x10000 | 0x40000);
@@ -148,7 +162,9 @@ internal static partial class Watchdog
         {
             try
             {
-                Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false })?.Dispose();
+                var psi = new ProcessStartInfo(exe) { UseShellExecute = false };
+                foreach (var a in args) psi.ArgumentList.Add(a);
+                Process.Start(psi)?.Dispose();
             }
             catch (Exception)
             {

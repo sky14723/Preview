@@ -19,7 +19,10 @@ internal static class CrashMonitor
     public sealed record PreviousCrash(DateTime StartedAt, string? Reason, string? LogExcerpt);
 
     /// <summary>Call once at startup. Returns details if an earlier run ended unexpectedly.</summary>
-    public static PreviousCrash? Start()
+    /// <summary>Command line of this run, so the watchdog can reopen the same thing.</summary>
+    public static string ArgsFile(int pid) => Path.Combine(Folder, $"{pid}.args");
+
+    public static PreviousCrash? Start(string[] args)
     {
         PreviousCrash? found = null;
         try
@@ -41,11 +44,13 @@ internal static class CrashMonitor
                 string? reason = lines.Length > 2 ? string.Join('\n', lines.Skip(2)) : null;
                 if (found is null || started > found.StartedAt) found = new PreviousCrash(started, reason, ReadLogSince(started));
                 TryDelete(file);
+                TryDelete(ArgsFile(pid));
             }
 
             using var self = Process.GetCurrentProcess();
             s_marker = Path.Combine(Folder, $"{Environment.ProcessId}.run");
             File.WriteAllText(s_marker, $"{Environment.ProcessId}\n{self.StartTime.ToUniversalTime().Ticks}\n");
+            File.WriteAllLines(ArgsFile(Environment.ProcessId), args);
             AppDomain.CurrentDomain.ProcessExit += (_, _) => MarkCleanExit();
         }
         catch (Exception ex)
@@ -71,6 +76,7 @@ internal static class CrashMonitor
     public static void MarkCleanExit()
     {
         if (s_marker is { } marker) TryDelete(marker);
+        TryDelete(ArgsFile(Environment.ProcessId));
         s_marker = null;
     }
 

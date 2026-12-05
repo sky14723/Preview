@@ -14,6 +14,30 @@ public partial class App : Application
         window.Closed += (_, _) => s_windows.Remove(window);
     }
 
+    /// <summary>"Preview.exe --viewer &lt;file&gt;": a viewer window in its own process.</summary>
+    public const string ViewerArgument = "--viewer";
+
+    /// <summary>Starts a viewer window for <paramref name="path"/> as a new process. False if that failed.</summary>
+    public static bool LaunchViewerProcess(string path)
+    {
+        try
+        {
+            if (Environment.ProcessPath is not { } exe) return false;
+            var psi = new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = false };
+            psi.ArgumentList.Add(ViewerArgument);
+            psi.ArgumentList.Add(path);
+            using var process = System.Diagnostics.Process.Start(psi);
+            if (process is null) return false;
+            Native.AllowSetForegroundWindow(process.Id);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.Write($"viewer process start failed: {ex.Message}");
+            return false;
+        }
+    }
+
     public App()
     {
         InitializeComponent();
@@ -38,14 +62,23 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
-        var previousCrash = CrashMonitor.Start();
+        var commandLine = Environment.GetCommandLineArgs();
+        bool viewerProcess = commandLine.Length > 2 && commandLine[1] == ViewerArgument;
+
+        // Viewer windows started from the list don't repeat the "last run crashed" notice:
+        // the watchdog already reported it, and the list window owns that message.
+        var previousCrash = CrashMonitor.Start(commandLine.Skip(1).ToArray());
+        if (viewerProcess) previousCrash = null;
         Watchdog.EnsureRunning();
-        _window = new MainWindow();
+        _window = new MainWindow(viewerWindow: viewerProcess);
 
         // "Preview.exe <file>" is how Windows starts us for a file association:
         // go straight to the viewer. Otherwise start in the explorer-style browser.
-        var commandLine = Environment.GetCommandLineArgs();
-        if (commandLine.Length > 1)
+        if (viewerProcess)
+        {
+            _ = _window.OpenPathAsync(commandLine[2]);
+        }
+        else if (commandLine.Length > 1)
         {
             _ = _window.OpenPathAsync(commandLine[1]);
         }
@@ -55,6 +88,7 @@ public partial class App : Application
         }
 
         _window.Activate();
+        if (viewerProcess) _window.BringToFront();
         if (previousCrash is not null) _window.ShowPreviousCrash(previousCrash);
 
         // Keep "Open with" pointing at this copy if the app folder was moved.

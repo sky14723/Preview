@@ -78,7 +78,7 @@ public sealed partial class MainWindow : Window
             BackToBrowserFrom(archive);
         };
         // Like the file list, files opened from an archive get their own window.
-        ArchiveViewer.ImagesRequested += (_, request) => OpenInNewWindow(w => w.ShowImageListAsync(request.Files, request.Index));
+        ArchiveViewer.ImagesRequested += (_, request) => OpenInNewWindow(request.Files[request.Index]);
         ArchiveViewer.FileRequested += (_, temp) => OpenInNewWindow(temp);
         SlideViewer.WindowsPreviewRequested += async (_, path) =>
         {
@@ -203,7 +203,15 @@ public sealed partial class MainWindow : Window
     private MainWindow? _justOpened;
     private DateTime _justOpenedAt;
 
-    private void OpenInNewWindow(string path) => OpenInNewWindow(w => w.OpenPathAsync(path));
+    /// <summary>
+    /// Opens a file in its own viewer window, run as a separate process of this same exe, so a
+    /// viewer that crashes (a bad video, a broken document) can't take the list down with it.
+    /// </summary>
+    private void OpenInNewWindow(string path)
+    {
+        if (App.LaunchViewerProcess(path)) return;
+        OpenInNewWindow(w => w.OpenPathAsync(path)); // couldn't start a process: same-process window
+    }
 
     private async void OpenInNewWindow(Func<MainWindow, Task> open)
     {
@@ -302,6 +310,12 @@ public sealed partial class MainWindow : Window
     public async Task OpenPathAsync(string path)
     {
         path = path.Trim().Trim('"');
+        if (Archives.ArchivePath.TryParse(path, out var archiveFile, out var entryKey))
+        {
+            await OpenArchiveImageAsync(archiveFile, entryKey);
+            return;
+        }
+
         if (Directory.Exists(path))
         {
             ShowBrowser(path);
@@ -380,6 +394,31 @@ public sealed partial class MainWindow : Window
         }
 
         await ShowCurrentAsync();
+    }
+
+    /// <summary>A picture inside an archive, paging through the other pictures in the same archive folder.</summary>
+    private async Task OpenArchiveImageAsync(string archive, string key)
+    {
+        string folder = key.Contains('/') ? key[..key.LastIndexOf('/')] : string.Empty;
+        List<string> files;
+        try
+        {
+            files = await Task.Run(() => Archives.ArchiveStore.List(archive)
+                .Where(i => !i.IsDirectory && FileKinds.Get(i.Name) == FileKind.Image
+                    && string.Equals(i.Key.Contains('/') ? i.Key[..i.Key.LastIndexOf('/')] : string.Empty, folder, StringComparison.OrdinalIgnoreCase))
+                .OrderBy(i => i.Name, NaturalFileNameComparer.Instance)
+                .Select(i => Archives.ArchivePath.Make(archive, i.Key))
+                .ToList());
+        }
+        catch (Exception ex)
+        {
+            ShowViewer();
+            Viewer.ShowMessage($"압축 파일을 열 수 없어요.\n{ex.Message}");
+            return;
+        }
+
+        int index = files.FindIndex(f => f.EndsWith(Archives.ArchivePath.Separator + key, StringComparison.OrdinalIgnoreCase));
+        await ShowImageListAsync(files, Math.Max(0, index));
     }
 
     /// <summary>Shows a given list of images (pictures inside an archive) in the viewer.</summary>
