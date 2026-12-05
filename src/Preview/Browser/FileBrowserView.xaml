@@ -409,11 +409,8 @@
                     <!-- Node mode (RootNodes / TreeViewNode.Children): the ItemsSource mode crashes inside
                          WinUI when children arrive while nodes expand and collapse quickly. -->
                     <TreeView.ItemTemplate>
-                        <DataTemplate x:DataType="TreeViewNode">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <FontIcon FontSize="14" Glyph="{x:Bind ((models:FolderNode)Content).Glyph}" />
-                                <TextBlock Text="{x:Bind ((models:FolderNode)Content).Name}" TextTrimming="CharacterEllipsis" />
-                            </StackPanel>
+                        <DataTemplate>
+                            <local:FolderTreeItem />
                         </DataTemplate>
                     </TreeView.ItemTemplate>
                 </TreeView>
