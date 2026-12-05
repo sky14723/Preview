@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.IO.Compression;
-using System.Runtime.InteropServices;
 
 namespace Preview.Updater;
 
@@ -12,7 +11,7 @@ namespace Preview.Updater;
 /// windows, the crash watchdog), replaces the files from the zip, and starts Preview again.
 /// If anything fails, the old files are put back.
 /// </summary>
-internal static partial class Program
+internal static class Program
 {
     private const string Title = "Preview 업데이트";
     private const string BackupFolderName = ".update-backup";
@@ -202,10 +201,16 @@ internal static partial class Program
 
     private static void Show(string text, bool error)
     {
-        const uint MB_OK = 0x0, MB_ICONERROR = 0x10, MB_ICONINFORMATION = 0x40, MB_SETFOREGROUND = 0x10000;
-        MessageBox(0, text, Title, MB_OK | MB_SETFOREGROUND | (error ? MB_ICONERROR : MB_ICONINFORMATION));
+        int split = text.IndexOf("\n\n", StringComparison.Ordinal);
+        string headline = split > 0 ? text[..split] : text;
+        string body = split > 0 ? text[(split + 2)..] : string.Empty;
+        Preview.ErrorDialog.Show(
+            Title,
+            headline,
+            body,
+            [new Preview.ErrorDialog.Choice(1, "확인")],
+            cancelId: 1,
+            kind: error ? Preview.ErrorDialog.Kind.Error : Preview.ErrorDialog.Kind.Information,
+            topmost: true);
     }
-
-    [LibraryImport("user32.dll", EntryPoint = "MessageBoxW", StringMarshalling = StringMarshalling.Utf16)]
-    private static partial int MessageBox(nint hWnd, string text, string caption, uint type);
 }

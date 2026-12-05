@@ -153,11 +153,24 @@ internal static partial class Watchdog
         };
 
         Diagnostics.Write($"watchdog: pid {pid} ended without clean exit, code {exitCode?.ToString("X8") ?? "?"} {reason}");
-        string text = $"{which}: {what}\n\n" + (reason.Length > 0 ? $"마지막 오류: {reason}\n\n" : string.Empty)
-            + $"기록: {CrashLog.FilePath}\n\n" + (file is null ? $"{AppInfo.DisplayName}을(를) 다시 시작할까요?" : "이 파일을 다시 열까요?");
-
-        // MB_YESNO | MB_ICONERROR | MB_SETFOREGROUND | MB_TOPMOST
-        int answer = MessageBox(0, text, $"{AppInfo.DisplayName} 오류 알림", 0x4 | 0x10 | 0x10000 | 0x40000);
+        string details = $"종료 코드: {(exitCode is { } c ? $"0x{c:X8}" : "알 수 없음")}\n프로세스: {pid}"
+            + (file is null ? string.Empty : $"\n파일: {file}")
+            + (reason.Length > 0 ? $"\n\n마지막 오류:\n{reason}" : string.Empty);
+        const int ReopenId = 100, CloseId = 101;
+        int choice = ErrorDialog.Show(
+            $"{AppInfo.DisplayName} 오류 알림",
+            $"{AppInfo.DisplayName}의 {which}이 예기치 않게 닫혔어요",
+            what + (reason.Length > 0 ? $"\n\n{reason.Split('\n')[0]}" : string.Empty),
+            [
+                new ErrorDialog.Choice(ReopenId, file is null ? "프로그램 다시 시작" : "이 파일 다시 열기"),
+                new ErrorDialog.Choice(CloseId, "닫기"),
+            ],
+            cancelId: CloseId,
+            kind: ErrorDialog.Kind.Error,
+            details: details,
+            logPath: File.Exists(CrashLog.FilePath) ? CrashLog.FilePath : null,
+            topmost: true);
+        int answer = choice == ReopenId ? 6 : 7;
         if (answer == 6 && Environment.ProcessPath is { } exe)
         {
             try
@@ -171,7 +184,4 @@ internal static partial class Watchdog
             }
         }
     }
-
-    [LibraryImport("user32.dll", EntryPoint = "MessageBoxW", StringMarshalling = StringMarshalling.Utf16)]
-    private static partial int MessageBox(nint hWnd, string text, string caption, uint type);
 }

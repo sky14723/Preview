@@ -12,7 +12,13 @@ public static class UpdateDialog
     /// and ignore "later".</summary>
     public static async Task CheckAsync(XamlRoot root, bool manual)
     {
-        if (s_busy) return;
+        if (manual)
+        {
+            UpdateWindow.Open();
+            return;
+        }
+
+        if (s_busy || !UpdateService.AutoCheck) return;
         s_busy = true;
         try
         {

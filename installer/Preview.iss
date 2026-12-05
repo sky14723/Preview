@@ -59,6 +59,8 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 [CustomMessages]
 korean.DisplayName=미리보기
 english.DisplayName=Preview
+korean.UpdateName=미리보기 업데이트
+english.UpdateName=Preview Update
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
@@ -68,6 +70,7 @@ Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "*.pdb"; Flags: ignorevers
 
 [Icons]
 Name: "{autoprograms}\{cm:DisplayName}"; Filename: "{app}\Preview.exe"
+Name: "{autoprograms}\{cm:UpdateName}"; Filename: "{app}\Preview.exe"; Parameters: "--update"
 Name: "{autodesktop}\{cm:DisplayName}"; Filename: "{app}\Preview.exe"; Tasks: desktopicon
 
 [Run]

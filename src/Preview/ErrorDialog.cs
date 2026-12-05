@@ -1,0 +1,187 @@
+using System.Diagnostics;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+
+namespace Preview;
+
+/// <summary>
+/// The standard Windows error window (Task Dialog): big icon, a headline, the explanation, buttons,
+/// a "자세히 보기" section with the technical details, and a link to the log. Needs no UI framework,
+/// so the crash watchdog and the updater use it too. Falls back to a plain message box if needed.
+/// </summary>
+internal static unsafe partial class ErrorDialog
+{
+    public enum Kind { Error, Warning, Information }
+
+    public readonly record struct Choice(int Id, string Text, string? Note = null);
+
+    private const int TDF_ENABLE_HYPERLINKS = 0x0001;
+    private const int TDF_ALLOW_DIALOG_CANCELLATION = 0x0008;
+    private const int TDF_USE_COMMAND_LINKS = 0x0010;
+    private const int TDF_EXPAND_FOOTER_AREA = 0x0040;
+    private const int TDF_POSITION_RELATIVE_TO_WINDOW = 0x1000;
+    private const int TDN_CREATED = 0;
+    private const int TDN_HYPERLINK_CLICKED = 3;
+
+    [StructLayout(LayoutKind.Sequential, Pack = 1)]
+    private struct TASKDIALOG_BUTTON
+    {
+        public int nButtonID;
+        public char* pszButtonText;
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 1)]
+    private struct TASKDIALOGCONFIG
+    {
+        public uint cbSize;
+        public nint hwndParent;
+        public nint hInstance;
+        public int dwFlags;
+        public int dwCommonButtons;
+        public char* pszWindowTitle;
+        public nint pszMainIcon;
+        public char* pszMainInstruction;
+        public char* pszContent;
+        public uint cButtons;
+        public TASKDIALOG_BUTTON* pButtons;
+        public int nDefaultButton;
+        public uint cRadioButtons;
+        public TASKDIALOG_BUTTON* pRadioButtons;
+        public int nDefaultRadioButton;
+        public char* pszVerificationText;
+        public char* pszExpandedInformation;
+        public char* pszExpandedControlText;
+        public char* pszCollapsedControlText;
+        public nint pszFooterIcon;
+        public char* pszFooter;
+        public delegate* unmanaged<nint, uint, nint, nint, nint, int> pfCallback;
+        public nint lpCallbackData;
+        public uint cxWidth;
+    }
+
+    [LibraryImport("comctl32.dll")]
+    private static partial int TaskDialogIndirect(TASKDIALOGCONFIG* config, int* button, int* radio, int* verification);
+
+    [LibraryImport("user32.dll", EntryPoint = "MessageBoxW", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial int MessageBox(nint hWnd, string text, string caption, uint type);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool SetWindowPos(nint hWnd, nint after, int x, int y, int cx, int cy, uint flags);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool SetForegroundWindow(nint hWnd);
+
+    /// <summary>Shows the dialog and returns the id of the chosen button (or <paramref name="cancelId"/> on Esc/close).</summary>
+    public static int Show(
+        string title,
+        string instruction,
+        string content,
+        IReadOnlyList<Choice> choices,
+        int cancelId,
+        Kind kind = Kind.Error,
+        string? details = null,
+        string? logPath = null,
+        bool topmost = false,
+        nint owner = 0)
+    {
+        try
+        {
+            return ShowTaskDialog(title, instruction, content, choices, cancelId, kind, details, logPath, topmost, owner);
+        }
+        catch (Exception)
+        {
+            // No Task Dialog (missing common controls 6): plain message box, first choice = Yes/OK.
+            string text = $"{instruction}\n\n{content}" + (logPath is null ? string.Empty : $"\n\n기록: {logPath}");
+            uint icon = kind switch { Kind.Error => 0x10u, Kind.Warning => 0x30u, _ => 0x40u };
+            uint flags = icon | (topmost ? 0x40000u | 0x10000u : 0u) | (choices.Count > 1 ? 0x4u : 0x0u);
+            int answer = MessageBox(owner, text, title, flags);
+            return choices.Count > 1 ? (answer == 6 ? choices[0].Id : cancelId) : choices.Count == 1 ? choices[0].Id : cancelId;
+        }
+    }
+
+    private static int ShowTaskDialog(string title, string instruction, string content, IReadOnlyList<Choice> choices, int cancelId,
+        Kind kind, string? details, string? logPath, bool topmost, nint owner)
+    {
+        // Command links put an optional note on a second line.
+        var labels = choices.Select(c => c.Note is null ? c.Text : $"{c.Text}\n{c.Note}").ToArray();
+        bool links = choices.Any(c => c.Note is not null);
+        string? footer = logPath is null ? null : $"<a href=\"{logPath}\">오류 기록 열기</a>  ·  {logPath}";
+
+        var handles = new List<GCHandle>();
+        char* Pin(string? s)
+        {
+            if (s is null) return null;
+            var h = GCHandle.Alloc(s, GCHandleType.Pinned);
+            handles.Add(h);
+            return (char*)h.AddrOfPinnedObject();
+        }
+
+        try
+        {
+            var buttons = stackalloc TASKDIALOG_BUTTON[Math.Max(1, choices.Count)];
+            for (int i = 0; i < choices.Count; i++)
+            {
+                buttons[i] = new TASKDIALOG_BUTTON { nButtonID = choices[i].Id, pszButtonText = Pin(labels[i]) };
+            }
+
+            var config = new TASKDIALOGCONFIG
+            {
+                cbSize = (uint)sizeof(TASKDIALOGCONFIG),
+                hwndParent = owner,
+                dwFlags = TDF_ALLOW_DIALOG_CANCELLATION | TDF_EXPAND_FOOTER_AREA | (footer is null ? 0 : TDF_ENABLE_HYPERLINKS)
+                    | (links ? TDF_USE_COMMAND_LINKS : 0) | (owner != 0 ? TDF_POSITION_RELATIVE_TO_WINDOW : 0),
+                pszWindowTitle = Pin(title),
+                pszMainIcon = kind switch { Kind.Error => 0xFFFE, Kind.Warning => 0xFFFF, _ => 0xFFFD },
+                pszMainInstruction = Pin(instruction),
+                pszContent = Pin(content),
+                cButtons = (uint)choices.Count,
+                pButtons = choices.Count > 0 ? buttons : null,
+                nDefaultButton = choices.Count > 0 ? choices[0].Id : 0,
+                pszExpandedInformation = Pin(string.IsNullOrWhiteSpace(details) ? null : details),
+                pszExpandedControlText = Pin("자세히 숨기기"),
+                pszCollapsedControlText = Pin("자세히 보기"),
+                pszFooter = Pin(footer),
+                pfCallback = &Callback,
+                lpCallbackData = topmost ? 1 : 0,
+            };
+            if (choices.Count == 0) config.dwCommonButtons = 0x20; // 닫기
+
+            int pressed = 0;
+            int hr = TaskDialogIndirect(&config, &pressed, null, null);
+            if (hr < 0) Marshal.ThrowExceptionForHR(hr);
+            // IDCANCEL (Esc, title bar X) and the common 닫기 button map to the cancel choice.
+            return pressed is 2 or 8 ? cancelId : pressed;
+        }
+        finally
+        {
+            foreach (var h in handles) h.Free();
+        }
+    }
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
+    private static int Callback(nint hwnd, uint notification, nint wParam, nint lParam, nint refData)
+    {
+        try
+        {
+            switch (notification)
+            {
+                case TDN_CREATED when refData != 0:
+                    // The crash watchdog has no window of its own: make sure the notice isn't hidden.
+                    SetWindowPos(hwnd, -1, 0, 0, 0, 0, 0x0001 | 0x0002);
+                    SetForegroundWindow(hwnd);
+                    break;
+                case TDN_HYPERLINK_CLICKED when lParam != 0:
+                    string? target = new string((char*)lParam);
+                    if (File.Exists(target)) Process.Start(new ProcessStartInfo(target) { UseShellExecute = true })?.Dispose();
+                    break;
+            }
+        }
+        catch
+        {
+        }
+
+        return 0;
+    }
+}

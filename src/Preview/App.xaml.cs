@@ -63,6 +63,16 @@ public partial class App : Application
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
         var commandLine = Environment.GetCommandLineArgs();
+
+        // "Preview.exe --update" (시작 메뉴의 "미리보기 업데이트"): just the update window.
+        if (commandLine.Length > 1 && commandLine[1] == Update.UpdateWindow.Argument)
+        {
+            CrashMonitor.Start(commandLine.Skip(1).ToArray());
+            Watchdog.EnsureRunning();
+            Update.UpdateWindow.Open();
+            return;
+        }
+
         bool viewerProcess = commandLine.Length > 2 && commandLine[1] == ViewerArgument;
 
         // Viewer windows started from the list don't repeat the "last run crashed" notice:

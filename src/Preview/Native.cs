@@ -17,6 +17,9 @@ internal static partial class Native
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static partial bool AllowSetForegroundWindow(int processId);
 
+    [LibraryImport("user32.dll")]
+    internal static partial uint GetDpiForWindow(nint hwnd);
+
     internal const int SHCNE_ASSOCCHANGED = 0x08000000;
 
     [LibraryImport("shell32.dll")]
