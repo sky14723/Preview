@@ -107,7 +107,7 @@ public sealed partial class FileBrowserView : UserControl
         var dir = new DirectoryInfo(folder);
         var options = new EnumerationOptions
         {
-            AttributesToSkip = FileAttributes.Hidden | FileAttributes.System,
+            AttributesToSkip = System.IO.FileAttributes.Hidden | System.IO.FileAttributes.System,
             IgnoreInaccessible = true,
         };
 
