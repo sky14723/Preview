@@ -27,7 +27,11 @@ namespace Preview.Music;
 public sealed partial class MusicPlayerWindow : Window
 {
     private const string SettingsKey = @"Software\Preview\Music";
+    private const string WindowTitle = "뮤직플레이어";
     private enum RepeatMode { Off, All, One }
+
+    /// <summary>What the window's X button does. Ask is the default until the user picks one.</summary>
+    private enum CloseAction { Ask = 0, Exit = 1, Tray = 2 }
 
     private static MusicPlayerWindow? s_current;
 
@@ -48,6 +52,10 @@ public sealed partial class MusicPlayerWindow : Window
     private RepeatMode _repeat = RepeatMode.All;
     private double _expandedHeight = 640;
     private CancellationTokenSource? _convertCts;
+    private CloseAction _closeAction;
+    private TrayIcon? _tray;
+    private bool _exiting;
+    private bool _askingClose;
 
     public static bool IsAudio(string path)
     {
@@ -145,6 +153,7 @@ public sealed partial class MusicPlayerWindow : Window
         };
 
         LoadSettings();
+        AppWindow.Closing += AppWindow_Closing;
 
         _timer = DispatcherQueue.CreateTimer();
         _timer.Interval = TimeSpan.FromMilliseconds(200);
@@ -165,6 +174,8 @@ public sealed partial class MusicPlayerWindow : Window
             {
             }
 
+            _tray?.Dispose();
+            _tray = null;
             MusicPipe.Stop();
             if (ReferenceEquals(s_current, this)) s_current = null;
         };
@@ -182,6 +193,9 @@ public sealed partial class MusicPlayerWindow : Window
     {
         try
         {
+            if (!AppWindow.IsVisible) AppWindow.Show();
+            _tray?.Dispose();
+            _tray = null;
             if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } p) p.Restore();
             AppWindow.MoveInZOrderAtTop();
             Native.SetForegroundWindow(Microsoft.UI.Win32Interop.GetWindowFromWindowId(AppWindow.Id));
@@ -192,10 +206,14 @@ public sealed partial class MusicPlayerWindow : Window
         }
     }
 
+    private string? _nowPlaying;
+
     private void SetTitle(string? song)
     {
-        Title = song is null ? $"{AppInfo.DisplayName} 음악" : $"{song} - {AppInfo.DisplayName}";
-        TitleText.Text = Title;
+        Title = WindowTitle;
+        TitleText.Text = WindowTitle;
+        _tray?.SetTip(song is null ? WindowTitle : $"{song} - {WindowTitle}");
+        _nowPlaying = song;
     }
 
     private void UpdateTitleBarInsets()
@@ -991,6 +1009,7 @@ public sealed partial class MusicPlayerWindow : Window
             _shuffle = key?.GetValue("Shuffle") is int s && s != 0;
             if (key?.GetValue("Repeat") is int r and >= 0 and <= 2) _repeat = (RepeatMode)r;
             PinToggle.IsChecked = key?.GetValue("OnTop") is int t && t != 0;
+            if (key?.GetValue("CloseAction") is int c and >= 0 and <= 2) _closeAction = (CloseAction)c;
         }
         catch
         {
@@ -1011,9 +1030,136 @@ public sealed partial class MusicPlayerWindow : Window
             key.SetValue("Shuffle", _shuffle ? 1 : 0, RegistryValueKind.DWord);
             key.SetValue("Repeat", (int)_repeat, RegistryValueKind.DWord);
             key.SetValue("OnTop", PinToggle.IsChecked == true ? 1 : 0, RegistryValueKind.DWord);
+            key.SetValue("CloseAction", (int)_closeAction, RegistryValueKind.DWord);
         }
         catch
         {
         }
+    }
+
+    // ---- Close button: exit or keep playing in the tray -------------------------------
+
+    private async void AppWindow_Closing(AppWindow sender, AppWindowClosingEventArgs args)
+    {
+        if (_exiting) return;
+
+        var action = _closeAction;
+        if (action == CloseAction.Ask)
+        {
+            args.Cancel = true;
+            if (_askingClose) return;
+            _askingClose = true;
+            try
+            {
+                action = await AskCloseActionAsync();
+            }
+            finally
+            {
+                _askingClose = false;
+            }
+
+            if (action == CloseAction.Ask) return; // cancelled
+            _closeAction = action;
+            SaveSettings();
+            if (action == CloseAction.Exit)
+            {
+                ExitPlayer();
+                return;
+            }
+        }
+
+        if (action == CloseAction.Tray)
+        {
+            args.Cancel = true;
+            HideToTray();
+        }
+    }
+
+    private async Task<CloseAction> AskCloseActionAsync()
+    {
+        var dialog = new ContentDialog
+        {
+            XamlRoot = Root.XamlRoot,
+            RequestedTheme = ElementTheme.Dark,
+            Title = "창을 닫을까요?",
+            Content = new TextBlock
+            {
+                Text = "트레이로 숨기면 음악은 계속 나오고, 작업 표시줄 오른쪽 아이콘으로 다시 열 수 있어요.\n이 선택은 기억해 두고, 나중에 ⋯ 메뉴의 '닫기 버튼 동작'에서 바꿀 수 있어요.",
+                TextWrapping = TextWrapping.Wrap,
+            },
+            PrimaryButtonText = "트레이로 숨기기",
+            SecondaryButtonText = "프로그램 종료",
+            CloseButtonText = "취소",
+            DefaultButton = ContentDialogButton.Primary,
+        };
+
+        return await dialog.ShowAsync() switch
+        {
+            ContentDialogResult.Primary => CloseAction.Tray,
+            ContentDialogResult.Secondary => CloseAction.Exit,
+            _ => CloseAction.Ask,
+        };
+    }
+
+    private void HideToTray()
+    {
+        try
+        {
+            _tray ??= CreateTray();
+            AppWindow.Hide();
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.Write($"tray failed: {ex}");
+            ExitPlayer();
+        }
+    }
+
+    private TrayIcon CreateTray()
+    {
+        var tray = new TrayIcon(AppInfo.IconPath, _nowPlaying is null ? WindowTitle : $"{_nowPlaying} - {WindowTitle}");
+        tray.Activated += ShowFromTray;
+        tray.MenuItems = () =>
+        [
+            ("열기", true, ShowFromTray),
+            (null, false, null),
+            (_player.PlaybackSession.PlaybackState == MediaPlaybackState.Playing ? "일시 정지" : "재생", _currentTrack is not null, TogglePlay),
+            ("이전 곡", _tracks.Count > 0, Previous),
+            ("다음 곡", _tracks.Count > 0, () => Next(manual: true)),
+            (null, false, null),
+            ("종료", true, ExitPlayer),
+        ];
+        return tray;
+    }
+
+    private void ShowFromTray() => BringToFront();
+
+    private void ExitPlayer()
+    {
+        _exiting = true;
+        Close();
+    }
+
+    private void More_Click(object sender, RoutedEventArgs e)
+    {
+        var menu = new MenuFlyout();
+        var sub = new MenuFlyoutSubItem { Text = "닫기 버튼(X) 동작", Icon = new FontIcon { Glyph = "\uE8BB" } };
+        foreach (var (text, action) in new[] { ("매번 묻기", CloseAction.Ask), ("트레이로 숨기기", CloseAction.Tray), ("프로그램 종료", CloseAction.Exit) })
+        {
+            var item = new RadioMenuFlyoutItem { Text = text, GroupName = "CloseAction", IsChecked = _closeAction == action };
+            item.Click += (_, _) =>
+            {
+                _closeAction = action;
+                SaveSettings();
+            };
+            sub.Items.Add(item);
+        }
+
+        menu.Items.Add(sub);
+        menu.Items.Add(new MenuFlyoutSeparator());
+        var exit = new MenuFlyoutItem { Text = "프로그램 종료", Icon = new FontIcon { Glyph = "\uE7E8" } };
+        exit.Click += (_, _) => ExitPlayer();
+        menu.Items.Add(exit);
+        menu.ShowAt((FrameworkElement)sender);
     }
 }
