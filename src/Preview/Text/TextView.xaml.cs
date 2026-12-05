@@ -332,6 +332,9 @@ public sealed partial class TextView : UserControl
             case VirtualKey.F3:
                 Find(forward: !shift);
                 break;
+            case VirtualKey.G when ctrl:
+                _ = GoToLineAsync();
+                break;
             case VirtualKey.Escape when FindBar.Visibility == Visibility.Visible:
                 CloseFind();
                 break;
@@ -359,6 +362,84 @@ public sealed partial class TextView : UserControl
         }
 
         e.Handled = true;
+    }
+
+    // ---- Go to line ------------------------------------------------------------
+
+    private void GoToLine_Click(object sender, RoutedEventArgs e) => _ = GoToLineAsync();
+
+    /// <summary>Ctrl+G: asks for a line number and puts the cursor at the start of that line.</summary>
+    private async Task GoToLineAsync()
+    {
+        if (ShowsFormatted)
+        {
+            SourceToggle.IsChecked = true;
+            if (_content is not null) SetEditorText(_content.Text);
+            await ShowCurrentViewAsync();
+        }
+
+        string text = Editor.Text;
+        int lines = 1;
+        for (int i = 0; i < text.Length; i++)
+        {
+            if (text[i] == '\r' || (text[i] == '\n' && (i == 0 || text[i - 1] != '\r'))) lines++;
+        }
+
+        int current = 1;
+        for (int i = 0; i < Math.Min(Editor.SelectionStart, text.Length); i++)
+        {
+            if (text[i] == '\r' || (text[i] == '\n' && (i == 0 || text[i - 1] != '\r'))) current++;
+        }
+
+        var box = new TextBox
+        {
+            Header = $"줄 번호 (1 - {lines:N0})",
+            Text = current.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            InputScope = new InputScope { Names = { new InputScopeName(InputScopeNameValue.Number) } },
+        };
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = "줄로 이동",
+            Content = box,
+            PrimaryButtonText = "이동",
+            CloseButtonText = "취소",
+            DefaultButton = ContentDialogButton.Primary,
+        };
+        bool go = false;
+        box.Loaded += (_, _) =>
+        {
+            box.Focus(FocusState.Programmatic);
+            box.SelectAll();
+        };
+        box.KeyDown += (_, e) =>
+        {
+            if (e.Key != VirtualKey.Enter) return;
+            e.Handled = true;
+            go = true;
+            dialog.Hide();
+        };
+
+        var result = await dialog.ShowAsync();
+        if (result != ContentDialogResult.Primary && !go) return;
+        if (!int.TryParse(box.Text.Trim().Replace(",", ""), out int target)) return;
+        target = Math.Clamp(target, 1, lines);
+
+        int offset = 0, line = 1;
+        for (int i = 0; i < text.Length && line < target; i++)
+        {
+            if (text[i] == '\r' || (text[i] == '\n' && (i == 0 || text[i - 1] != '\r')))
+            {
+                line++;
+                offset = i + 1;
+                if (text[i] == '\r' && i + 1 < text.Length && text[i + 1] == '\n') offset = i + 2;
+            }
+        }
+
+        int end = offset;
+        while (end < text.Length && text[end] != '\r' && text[end] != '\n') end++;
+        Editor.Focus(FocusState.Programmatic);
+        Editor.Select(offset, end - offset); // highlights the line; the caret scrolls into view
     }
 
     // ---- Find ------------------------------------------------------------------

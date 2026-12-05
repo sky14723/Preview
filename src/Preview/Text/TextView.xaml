@@ -49,6 +49,11 @@
                     <FontIcon Glyph="&#xE721;" />
                 </AppBarButton.Icon>
             </AppBarButton>
+            <AppBarButton Click="GoToLine_Click" Label="줄 이동" ToolTipService.ToolTip="줄로 이동 (Ctrl+G)">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE8A4;" />
+                </AppBarButton.Icon>
+            </AppBarButton>
             <AppBarSeparator />
             <AppBarToggleButton
                 x:Name="WrapToggle"

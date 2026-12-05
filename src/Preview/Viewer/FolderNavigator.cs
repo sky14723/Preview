@@ -57,6 +57,16 @@ public sealed class FolderNavigator
         return true;
     }
 
+    /// <summary>Takes a file out of the list (deleted); the position stays on the next one.</summary>
+    public void Remove(string path)
+    {
+        int i = _files.FindIndex(f => string.Equals(f, path, StringComparison.OrdinalIgnoreCase));
+        if (i < 0) return;
+        _files.RemoveAt(i);
+        if (_files.Count == 0) Index = -1;
+        else if (i < Index || Index >= _files.Count) Index = Math.Min(Math.Max(0, i < Index ? Index - 1 : Index), _files.Count - 1);
+    }
+
     public string? Peek(int offset)
     {
         int i = Index + offset;

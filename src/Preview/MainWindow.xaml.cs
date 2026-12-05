@@ -977,6 +977,9 @@ public sealed partial class MainWindow : Window
             case VirtualKey.P when ctrl:
                 _ = PrintCurrentAsync();
                 break;
+            case VirtualKey.Delete:
+                _ = DeleteCurrentPhotoAsync(permanent: shift);
+                break;
             case VirtualKey.F5:
                 if (_slideshow is null) StartSlideshow(); else StopSlideshow();
                 break;
