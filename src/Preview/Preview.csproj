@@ -36,4 +36,12 @@
     <PackageReference Include="bblanchon.PDFium.Win32" Version="160.0.8193" />
   </ItemGroup>
 
+  <!--
+    The Windows App SDK ships translated system strings (*.mui) for ~90 languages in folders like en-US, ko-KR.
+    The app's own UI is Korean, so keep only Korean and English (Windows' fallback) to make the folder smaller.
+  -->
+  <Target Name="TrimLanguageFolders" AfterTargets="Publish" Condition="'$(OS)' == 'Windows_NT'">
+    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -Command &quot;Get-ChildItem -Directory -LiteralPath '$(PublishDir.TrimEnd('\'))' | Where-Object { $_.Name -match '^[a-z]{2,3}(-[A-Za-z0-9]+)+$' -and $_.Name -notin @('en-US','ko-KR') } | Remove-Item -Recurse -Force&quot;" />
+  </Target>
+
 </Project>
