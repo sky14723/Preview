@@ -56,15 +56,39 @@
                 AreTransportControlsEnabled="True"
                 AutoPlay="True"
                 Stretch="Uniform" />
-            <TextBlock
-                x:Name="Message"
+            <StackPanel
                 MaxWidth="560"
                 HorizontalAlignment="Center"
                 VerticalAlignment="Center"
-                Foreground="#CCFFFFFF"
-                IsHitTestVisible="False"
-                TextAlignment="Center"
-                TextWrapping="Wrap" />
+                Spacing="12">
+                <TextBlock
+                    x:Name="Message"
+                    HorizontalAlignment="Center"
+                    Foreground="#CCFFFFFF"
+                    IsHitTestVisible="False"
+                    TextAlignment="Center"
+                    TextWrapping="Wrap" />
+                <ProgressBar x:Name="Progress" Width="320" Maximum="1" Visibility="Collapsed" />
+                <StackPanel HorizontalAlignment="Center" Orientation="Horizontal" Spacing="8">
+                    <Button x:Name="InstallButton" Click="Install_Click" Style="{StaticResource AccentButtonStyle}" Visibility="Collapsed">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon FontSize="14" Glyph="&#xE896;" />
+                            <TextBlock Text="ffmpeg 설치 (winget)" />
+                        </StackPanel>
+                    </Button>
+                    <HyperlinkButton
+                        x:Name="DownloadLink"
+                        Content="ffmpeg 내려받는 곳 열기"
+                        NavigateUri="https://www.gyan.dev/ffmpeg/builds/"
+                        Visibility="Collapsed" />
+                    <Button x:Name="CancelButton" Click="Cancel_Click" Visibility="Collapsed">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon FontSize="14" Glyph="&#xE711;" />
+                            <TextBlock Text="취소" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </StackPanel>
         </Grid>
 
         <Grid Grid.Row="2" Padding="12,4" ColumnSpacing="20">

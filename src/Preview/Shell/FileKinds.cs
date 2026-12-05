@@ -25,7 +25,7 @@ public static class FileKinds
 
     private static readonly HashSet<string> s_pdf = new(PdfExtensions, StringComparer.OrdinalIgnoreCase);
     private static readonly HashSet<string> s_text = new(TextExtensions, StringComparer.OrdinalIgnoreCase);
-    private static readonly HashSet<string> s_media = new([.. MediaView.VideoExtensions, .. MediaView.AudioExtensions], StringComparer.OrdinalIgnoreCase);
+    private static readonly HashSet<string> s_media = new([.. MediaView.VideoExtensions, .. MediaView.AudioExtensions, .. MediaView.FfmpegOnlyExtensions], StringComparer.OrdinalIgnoreCase);
     private static readonly HashSet<string> s_documents = new(DocumentView.Extensions, StringComparer.OrdinalIgnoreCase);
 
     public static FileKind Get(string path)

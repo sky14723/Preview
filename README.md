@@ -83,6 +83,8 @@ mp4, mov, mkv, webm, avi, wmv, ts, 3gp 등 동영상과 mp3, m4a, wav, flac, ogg
 - Space 재생/일시 정지, ←/→ 10초 이동(Ctrl은 1분), ↑/↓ 볼륨, M 음소거, L 반복, F 전체 화면
 - HEVC(H.265)는 Store의 "HEVC Video Extensions", VP9·AV1 webm/mkv는 "VP9 Video Extensions"·"AV1 Video Extension"이 필요할 수 있어요.
 - 파일 연결 화면에도 "동영상"·"음악"이 생겼고, 처음엔 꺼져 있어요.
+- Windows가 못 트는 파일(flv, rmvb, vob, 코덱이 없는 HEVC·VP9·AV1 등)은 **ffmpeg로 H.264/AAC MP4로 바꿔서** 틀어요. H.264 영상은 다시 인코딩하지 않고 그릇만 바꿔서 빨라요. 변환 결과는 `%LOCALAPPDATA%\Preview\media-cache`에 최대 4GB까지 저장해 두고, 같은 파일은 다시 바꾸지 않아요.
+- ffmpeg는 앱에 넣지 않아요(라이선스·용량). 없으면 화면의 "ffmpeg 설치 (winget)" 버튼으로 `Gyan.FFmpeg`를 사용자 계정에 설치해요. winget이 없으면 내려받는 곳 링크를 보여줘요.
 
 ## 이미지 편집
 

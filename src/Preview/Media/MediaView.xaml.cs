@@ -21,6 +21,12 @@ public sealed partial class MediaView : UserControl
         ".mpg", ".mpeg", ".m2ts", ".mts", ".ts", ".3gp", ".3g2",
     ];
 
+    /// <summary>Formats Windows can't play by itself; they always go through ffmpeg.</summary>
+    public static readonly string[] FfmpegOnlyExtensions =
+    [
+        ".flv", ".f4v", ".ogv", ".rm", ".rmvb", ".vob", ".divx", ".mxf", ".ape", ".dts", ".ac3",
+    ];
+
     public static readonly string[] AudioExtensions =
     [
         ".mp3", ".m4a", ".aac", ".wav", ".flac", ".ogg", ".opus", ".wma",
@@ -28,6 +34,8 @@ public sealed partial class MediaView : UserControl
 
     private MediaPlayer? _player;
     private string? _path;
+    private bool _usedFfmpeg;
+    private CancellationTokenSource? _cts;
 
     public MediaView()
     {
@@ -51,6 +59,24 @@ public sealed partial class MediaView : UserControl
         _path = path;
         StatusFile.Text = path;
         Message.Text = string.Empty;
+        _cts = new CancellationTokenSource();
+
+        if (FfmpegOnlyExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase))
+        {
+            _ = PlayWithFfmpegAsync(path);
+            return;
+        }
+
+        Play(path);
+    }
+
+    private static bool IsAudio(string path) =>
+        AudioExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase)
+        || Path.GetExtension(path).ToLowerInvariant() is ".ape" or ".dts" or ".ac3";
+
+    private void Play(string source)
+    {
+        ReleasePlayer();
 
         var player = new MediaPlayer
         {
@@ -61,12 +87,25 @@ public sealed partial class MediaView : UserControl
         player.MediaFailed += Player_MediaFailed;
         player.MediaOpened += Player_MediaOpened;
         player.PlaybackSession.PlaybackStateChanged += PlaybackSession_PlaybackStateChanged;
-        player.Source = MediaSource.CreateFromUri(new Uri(path));
+        player.Source = MediaSource.CreateFromUri(new Uri(source));
         _player = player;
         Player.SetMediaPlayer(player);
     }
 
     public void Close()
+    {
+        _cts?.Cancel();
+        _cts?.Dispose();
+        _cts = null;
+        ReleasePlayer();
+        _path = null;
+        _usedFfmpeg = false;
+        StatusInfo.Text = string.Empty;
+        Message.Text = string.Empty;
+        Progress.Visibility = InstallButton.Visibility = DownloadLink.Visibility = CancelButton.Visibility = Visibility.Collapsed;
+    }
+
+    private void ReleasePlayer()
     {
         if (_player is { } player)
         {
@@ -80,9 +119,6 @@ public sealed partial class MediaView : UserControl
         }
 
         _player = null;
-        _path = null;
-        StatusInfo.Text = string.Empty;
-        Message.Text = string.Empty;
     }
 
     public void FocusContent() => PlayButton.Focus(FocusState.Programmatic);
@@ -96,7 +132,8 @@ public sealed partial class MediaView : UserControl
         DispatcherQueue.TryEnqueue(() =>
         {
             if (!ReferenceEquals(sender, _player)) return;
-            StatusInfo.Text = info;
+            StatusInfo.Text = _usedFfmpeg ? info + " · ffmpeg로 변환" : info;
+            Message.Text = string.Empty;
             if (audioOnly) Message.Text = "♪ " + Path.GetFileName(_path);
         });
     }
@@ -112,9 +149,12 @@ public sealed partial class MediaView : UserControl
             _ => string.Empty,
         };
         string message = $"재생할 수 없어요.\n{args.ErrorMessage}{hint}";
+        Diagnostics.Write($"media failed {_path}: {args.Error} {args.ErrorMessage}");
         DispatcherQueue.TryEnqueue(() =>
         {
-            if (ReferenceEquals(sender, _player)) Message.Text = message;
+            if (!ReferenceEquals(sender, _player) || _path is not { } path) return;
+            if (_usedFfmpeg) Message.Text = message;
+            else _ = PlayWithFfmpegAsync(path);
         });
     }
 
@@ -130,6 +170,123 @@ public sealed partial class MediaView : UserControl
 
     private static string FormatTime(TimeSpan t) =>
         t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : t.ToString(@"m\:ss");
+
+    // ---- ffmpeg fallback -----------------------------------------------------------
+
+    private async Task PlayWithFfmpegAsync(string path)
+    {
+        _usedFfmpeg = true;
+        ReleasePlayer();
+        if (_cts is not { } cts) return;
+
+        string? ffmpeg = Ffmpeg.Find();
+        if (ffmpeg is null)
+        {
+            bool winget = Ffmpeg.IsWingetAvailable();
+            Message.Text = winget
+                ? "Windows가 이 형식을 직접 못 틀어요.\nffmpeg를 설치하면 바꿔서 틀 수 있어요."
+                : "Windows가 이 형식을 직접 못 틀어요.\nffmpeg를 내려받아 PATH에 넣으면 바꿔서 틀 수 있어요.";
+            InstallButton.Visibility = winget ? Visibility.Visible : Visibility.Collapsed;
+            DownloadLink.Visibility = winget ? Visibility.Collapsed : Visibility.Visible;
+            return;
+        }
+
+        InstallButton.Visibility = DownloadLink.Visibility = Visibility.Collapsed;
+        Message.Text = "ffmpeg로 바꾸는 중…";
+        Progress.IsIndeterminate = true;
+        Progress.Value = 0;
+        Progress.Visibility = Visibility.Visible;
+        CancelButton.Visibility = Visibility.Visible;
+
+        var progress = new Progress<double>(v =>
+        {
+            if (!ReferenceEquals(cts, _cts)) return;
+            Progress.IsIndeterminate = false;
+            Progress.Value = v;
+            Message.Text = $"ffmpeg로 바꾸는 중… {v * 100:0}%";
+        });
+
+        try
+        {
+            string output = await Task.Run(() => Ffmpeg.ConvertAsync(ffmpeg, path, IsAudio(path), progress, cts.Token), cts.Token);
+            if (!ReferenceEquals(cts, _cts)) return;
+            Progress.Visibility = CancelButton.Visibility = Visibility.Collapsed;
+            Message.Text = string.Empty;
+            Play(output);
+        }
+        catch (OperationCanceledException)
+        {
+            if (!ReferenceEquals(cts, _cts)) return;
+            Progress.Visibility = CancelButton.Visibility = Visibility.Collapsed;
+            Message.Text = "변환을 취소했어요.";
+        }
+        catch (Exception ex)
+        {
+            if (!ReferenceEquals(cts, _cts)) return;
+            Progress.Visibility = CancelButton.Visibility = Visibility.Collapsed;
+            Message.Text = $"재생할 수 없어요.\n{ex.Message}";
+        }
+    }
+
+    private async void Install_Click(object sender, RoutedEventArgs e)
+    {
+        if (_path is not { } path || _cts is not { } cts) return;
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = "ffmpeg 설치",
+            Content = $"winget으로 FFmpeg({Ffmpeg.WingetId})를 이 사용자 계정에 설치할까요?\n약 100MB를 내려받고, 관리자 권한은 필요 없어요.",
+            PrimaryButtonText = "설치",
+            CloseButtonText = "취소",
+            DefaultButton = ContentDialogButton.Primary,
+        };
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary || !ReferenceEquals(cts, _cts)) return;
+
+        InstallButton.Visibility = Visibility.Collapsed;
+        Message.Text = "ffmpeg 설치 중… (1~2분 걸릴 수 있어요)";
+        Progress.IsIndeterminate = true;
+        Progress.Visibility = Visibility.Visible;
+        CancelButton.Visibility = Visibility.Visible;
+        try
+        {
+            int code = await Ffmpeg.InstallWithWingetAsync(cts.Token);
+            if (!ReferenceEquals(cts, _cts)) return;
+            Progress.Visibility = CancelButton.Visibility = Visibility.Collapsed;
+            if (Ffmpeg.Find() is null)
+            {
+                Message.Text = $"ffmpeg 설치를 마치지 못했어요 (winget 코드 {code}).\n자세한 내용은 %LOCALAPPDATA%\\Preview\\diagnostics.log에 있어요.";
+                InstallButton.Visibility = Visibility.Visible;
+                return;
+            }
+
+            await PlayWithFfmpegAsync(path);
+        }
+        catch (OperationCanceledException)
+        {
+            if (!ReferenceEquals(cts, _cts)) return;
+            Progress.Visibility = CancelButton.Visibility = Visibility.Collapsed;
+            Message.Text = "설치를 취소했어요.";
+            InstallButton.Visibility = Visibility.Visible;
+        }
+        catch (Exception ex)
+        {
+            if (!ReferenceEquals(cts, _cts)) return;
+            Progress.Visibility = CancelButton.Visibility = Visibility.Collapsed;
+            Message.Text = $"ffmpeg를 설치할 수 없어요.\n{ex.Message}";
+            DownloadLink.Visibility = Visibility.Visible;
+        }
+    }
+
+    private void Cancel_Click(object sender, RoutedEventArgs e)
+    {
+        // Cancel the running work but keep the view usable: swap in a fresh token.
+        var old = _cts;
+        _cts = new CancellationTokenSource();
+        old?.Cancel();
+        old?.Dispose();
+        Progress.Visibility = CancelButton.Visibility = Visibility.Collapsed;
+        Message.Text = "취소했어요.";
+    }
 
     // ---- Controls -----------------------------------------------------------------
 
