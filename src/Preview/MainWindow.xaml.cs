@@ -322,7 +322,7 @@ public sealed partial class MainWindow : Window
                 Viewer.FitToWindow();
                 break;
             case VirtualKey.Number1 or VirtualKey.NumberPad1:
-                Viewer.ActualSize();
+                Viewer.ShowActualSize();
                 break;
             case VirtualKey.L when !ctrl:
                 Viewer.Rotate(-1);
@@ -395,7 +395,7 @@ public sealed partial class MainWindow : Window
 
     private void Fit_Click(object sender, RoutedEventArgs e) => Viewer.FitToWindow();
 
-    private void ActualSize_Click(object sender, RoutedEventArgs e) => Viewer.ActualSize();
+    private void ActualSize_Click(object sender, RoutedEventArgs e) => Viewer.ShowActualSize();
 
     private void RotateLeft_Click(object sender, RoutedEventArgs e) => Viewer.Rotate(-1);
 

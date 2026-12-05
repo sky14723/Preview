@@ -67,7 +67,7 @@ public sealed partial class ImageView : UserControl
         ZoomChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    public void ActualSize() => ZoomAt(1.0, ViewCenter);
+    public void ShowActualSize() => ZoomAt(1.0, ViewCenter);
 
     public void ZoomIn() => ZoomAt(_zoom * ZoomStep, ViewCenter);
 
