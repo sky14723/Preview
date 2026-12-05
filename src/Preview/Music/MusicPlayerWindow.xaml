@@ -300,37 +300,8 @@
                     DoubleTapped="PlaylistView_DoubleTapped"
                     SelectionMode="Extended">
                     <ListView.ItemTemplate>
-                        <DataTemplate x:DataType="music:MusicTrack">
-                            <Grid Padding="0,6" ColumnSpacing="10">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="16" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <FontIcon
-                                    FontSize="12"
-                                    Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
-                                    Glyph="&#xE768;"
-                                    Visibility="{x:Bind CurrentVisibility, Mode=OneWay}" />
-                                <StackPanel Grid.Column="1">
-                                    <TextBlock
-                                        FontSize="13"
-                                        FontWeight="{x:Bind TitleWeight, Mode=OneWay}"
-                                        Text="{x:Bind Title, Mode=OneWay}"
-                                        TextTrimming="CharacterEllipsis" />
-                                    <TextBlock
-                                        FontSize="11"
-                                        Opacity="0.55"
-                                        Text="{x:Bind Subtitle, Mode=OneWay}"
-                                        TextTrimming="CharacterEllipsis" />
-                                </StackPanel>
-                                <TextBlock
-                                    Grid.Column="2"
-                                    VerticalAlignment="Center"
-                                    FontSize="11"
-                                    Opacity="0.55"
-                                    Text="{x:Bind DurationText, Mode=OneWay}" />
-                            </Grid>
+                        <DataTemplate>
+                            <music:MusicTrackItem />
                         </DataTemplate>
                     </ListView.ItemTemplate>
                 </ListView>
