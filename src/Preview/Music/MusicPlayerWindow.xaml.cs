@@ -94,6 +94,10 @@ public sealed partial class MusicPlayerWindow : Window
         try
         {
             AppWindow.TitleBar.PreferredTheme = TitleBarTheme.Dark;
+            // With the content extended into the title bar, WinUI draws the caption buttons itself
+            // (and keeps a maximize button even when maximizing is off). Collapsed hides them all;
+            // the title bar draws its own minimize and close buttons instead.
+            AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Collapsed;
             AppWindow.TitleBar.ButtonBackgroundColor = Microsoft.UI.Colors.Transparent;
             AppWindow.TitleBar.ButtonInactiveBackgroundColor = Microsoft.UI.Colors.Transparent;
         }
@@ -740,11 +744,8 @@ public sealed partial class MusicPlayerWindow : Window
         {
             if (AppWindow.Presenter is OverlappedPresenter p)
             {
-                // No system caption buttons at all (a non-maximizable window still shows a grey
-                // maximize button); the title bar draws its own minimize and close buttons.
                 p.IsMaximizable = false;
                 p.IsMinimizable = true;
-                p.SetBorderAndTitleBar(true, false);
                 if (p.State == OverlappedPresenterState.Maximized) p.Restore();
                 p.PreferredMaximumHeight = null;
                 p.PreferredMinimumHeight = height;
