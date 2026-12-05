@@ -15,15 +15,12 @@ namespace Preview.Browser;
 /// <summary>Explorer-style browser: folder tree on the left, folder contents on the right.</summary>
 public sealed partial class FileBrowserView : UserControl
 {
-    private const uint IconSize = 96;
-
     private readonly ObservableCollection<FolderNode> _roots = [];
     private readonly Stack<string> _back = new();
     private readonly Stack<string> _forward = new();
     private ObservableCollection<FileEntry> _items = [];
     private string? _current;
     private int _loadToken;
-    private bool _details;
     private bool _showAll;
 
     public FileBrowserView()
@@ -32,6 +29,7 @@ public sealed partial class FileBrowserView : UserControl
         BuildRoots();
         FolderTree.ItemsSource = _roots;
         UpdateNavButtons();
+        InitializeViews();
         UpdateMenuItem.Text = $"업데이트 확인 (현재 {Update.UpdateService.CurrentText})";
     }
 
@@ -40,7 +38,7 @@ public sealed partial class FileBrowserView : UserControl
 
     public string? CurrentFolder => _current;
 
-    private ListViewBase ActiveList => _details ? DetailsView : IconView;
+    private ListViewBase ActiveList => _mode is BrowserViewMode.Details or BrowserViewMode.Content ? DetailsView : IconView;
 
     public static string DefaultFolder
     {
@@ -197,6 +195,9 @@ public sealed partial class FileBrowserView : UserControl
     {
         switch (e.Key)
         {
+            case VirtualKey.Enter when IsDown(VirtualKey.Menu) && SelectedEntries() is { Count: > 0 } props:
+                FileOperations.ShowProperties(OwnerWindow, props[0].FullPath);
+                break;
             case VirtualKey.Enter when ActiveList.SelectedItem is FileEntry entry:
                 Open(entry);
                 break;
@@ -204,7 +205,8 @@ public sealed partial class FileBrowserView : UserControl
                 GoUp();
                 break;
             default:
-                return;
+                if (!HandleFileKey(e.Key)) return;
+                break;
         }
 
         e.Handled = true;
@@ -242,18 +244,22 @@ public sealed partial class FileBrowserView : UserControl
         if (args.InRecycleQueue)
         {
             entry.Thumbnail = null;
+            entry.ThumbnailSize = 0;
             return;
         }
 
         if (entry.Thumbnail is null && !entry.IsLoading) _ = LoadThumbnailAsync(entry);
     }
 
-    private static async Task LoadThumbnailAsync(FileEntry entry)
+    private async Task LoadThumbnailAsync(FileEntry entry)
     {
         entry.IsLoading = true;
         try
         {
-            entry.Thumbnail = await ThumbnailLoader.LoadAsync(entry.FullPath, entry.IsFolder, IconSize);
+            uint size = ThumbnailRequestSize;
+            var thumb = await ThumbnailLoader.LoadAsync(entry.FullPath, entry.IsFolder, size);
+            entry.Thumbnail = thumb;
+            entry.ThumbnailSize = thumb is null ? 0 : size;
         }
         finally
         {
@@ -338,30 +344,11 @@ public sealed partial class FileBrowserView : UserControl
         e.Handled = true;
     }
 
-    private void SetDetails(bool details)
-    {
-        var selected = ActiveList.SelectedItem;
-        _details = details;
-        IconView.Visibility = details ? Visibility.Collapsed : Visibility.Visible;
-        DetailsPanel.Visibility = details ? Visibility.Visible : Visibility.Collapsed;
-        IconsMenuItem.IsChecked = !details;
-        DetailsMenuItem.IsChecked = details;
-        if (selected is not null)
-        {
-            ActiveList.SelectedItem = selected;
-            ActiveList.ScrollIntoView(selected);
-        }
-    }
-
     private void ShowAll_Click(object sender, RoutedEventArgs e)
     {
         _showAll = ShowAllMenuItem.IsChecked;
         Refresh();
     }
-
-    private void ViewIcons_Click(object sender, RoutedEventArgs e) => SetDetails(false);
-
-    private void ViewDetails_Click(object sender, RoutedEventArgs e) => SetDetails(true);
 
     // ---- Compress / extract ---------------------------------------------
 
@@ -397,50 +384,6 @@ public sealed partial class FileBrowserView : UserControl
         if (last is null) return;
         StatusText.Text = "압축을 풀었어요.";
         if (folder is not null && _current is not null && SamePath(folder, _current)) _ = LoadItemsAsync(_current, intoFolder ? last : null);
-    }
-
-    private void Items_ContextRequested(UIElement sender, ContextRequestedEventArgs args)
-    {
-        // Right-clicking an item that isn't selected selects just that item, as in Explorer.
-        if ((args.OriginalSource as FrameworkElement)?.DataContext is FileEntry clicked && !ActiveList.SelectedItems.Contains(clicked))
-        {
-            ActiveList.SelectedItems.Clear();
-            ActiveList.SelectedItem = clicked;
-        }
-
-        var entries = SelectedEntries();
-        if (entries.Count == 0) return;
-
-        var menu = new MenuFlyout();
-        if (entries.Count == 1)
-        {
-            var open = new MenuFlyoutItem { Text = "열기", Icon = new FontIcon { Glyph = "\uE8E5" } };
-            var target = entries[0];
-            open.Click += (_, _) => Open(target);
-            menu.Items.Add(open);
-            menu.Items.Add(new MenuFlyoutSeparator());
-        }
-
-        var compress = new MenuFlyoutItem { Text = "압축하기…", Icon = new FontIcon { Glyph = "\uF012" } };
-        compress.Click += (_, _) => _ = CompressSelectedAsync();
-        menu.Items.Add(compress);
-
-        var archives = entries.Where(x => !x.IsFolder && Archives.ArchiveStore.IsArchive(x.FullPath)).ToList();
-        if (archives.Count > 0)
-        {
-            string name = archives.Count == 1 ? Path.GetFileNameWithoutExtension(archives[0].Name) : "각 압축 파일 이름";
-            if (name.EndsWith(".tar", StringComparison.OrdinalIgnoreCase)) name = name[..^4];
-            var toFolder = new MenuFlyoutItem { Text = $"\"{name}\" 폴더에 풀기", Icon = new FontIcon { Glyph = "\uE8B7" } };
-            toFolder.Click += (_, _) => _ = ExtractSelectedAsync(intoFolder: true);
-            var here = new MenuFlyoutItem { Text = "여기에 풀기", Icon = new FontIcon { Glyph = "\uE896" } };
-            here.Click += (_, _) => _ = ExtractSelectedAsync(intoFolder: false);
-            menu.Items.Add(toFolder);
-            menu.Items.Add(here);
-        }
-
-        if (args.TryGetPosition(sender, out var point)) menu.ShowAt(sender, new Microsoft.UI.Xaml.Controls.Primitives.FlyoutShowOptions { Position = point });
-        else menu.ShowAt((FrameworkElement)sender);
-        args.Handled = true;
     }
 
     private async void CheckUpdate_Click(object sender, RoutedEventArgs e) => await Update.UpdateDialog.CheckAsync(XamlRoot, manual: true);

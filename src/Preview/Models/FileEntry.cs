@@ -24,7 +24,16 @@ public sealed partial class FileEntry : INotifyPropertyChanged
 
     public string SizeText => IsFolder ? string.Empty : $"{Math.Ceiling(Size / 1024.0):N0} KB";
 
+    public string ModifiedLabel => $"수정한 날짜: {ModifiedText}";
+
+    public string SizeLabel => IsFolder ? string.Empty : $"크기: {SizeText}";
+
     public bool IsLoading { get; set; }
+
+    /// <summary>Size of the thumbnail currently loaded (0 = none), so a bigger view can ask for a sharper one.</summary>
+    public uint ThumbnailSize { get; set; }
+
+    public ViewLayout Layout => ViewLayout.Current;
 
     public ImageSource? Thumbnail
     {

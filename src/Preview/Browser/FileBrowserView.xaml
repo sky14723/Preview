@@ -11,6 +11,96 @@
             <Setter Property="Padding" Value="8,6" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
+
+        <!-- 아주 큰 / 큰 / 보통 아이콘: size follows ViewLayout.IconSize (Alt + wheel) -->
+        <DataTemplate x:Key="IconTemplate" x:DataType="models:FileEntry">
+            <StackPanel Width="{x:Bind Layout.ItemWidth, Mode=OneWay}" Padding="4" Spacing="4" ToolTipService.ToolTip="{x:Bind Name}">
+                <Grid Height="{x:Bind Layout.IconSize, Mode=OneWay}">
+                    <Image MaxWidth="{x:Bind Layout.IconSize, Mode=OneWay}" MaxHeight="{x:Bind Layout.IconSize, Mode=OneWay}" Source="{x:Bind Thumbnail, Mode=OneWay}" Stretch="Uniform" />
+                </Grid>
+                <TextBlock
+                    Height="32"
+                    FontSize="12"
+                    MaxLines="2"
+                    Text="{x:Bind Name}"
+                    TextAlignment="Center"
+                    TextTrimming="CharacterEllipsis"
+                    TextWrapping="Wrap" />
+            </StackPanel>
+        </DataTemplate>
+
+        <!-- 작은 아이콘 / 목록 -->
+        <DataTemplate x:Key="RowTemplate" x:DataType="models:FileEntry">
+            <Grid Width="{x:Bind Layout.RowWidth, Mode=OneWay}" Height="24" Padding="4,0" ColumnSpacing="6" ToolTipService.ToolTip="{x:Bind Name}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="16" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Image Width="16" Height="16" Source="{x:Bind Thumbnail, Mode=OneWay}" Stretch="Uniform" />
+                <TextBlock Grid.Column="1" VerticalAlignment="Center" FontSize="12" Text="{x:Bind Name}" TextTrimming="CharacterEllipsis" />
+            </Grid>
+        </DataTemplate>
+
+        <!-- 타일 -->
+        <DataTemplate x:Key="TileTemplate" x:DataType="models:FileEntry">
+            <Grid Width="270" Height="64" Padding="6,4" ColumnSpacing="10" ToolTipService.ToolTip="{x:Bind Name}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="48" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Image Width="48" Height="48" Source="{x:Bind Thumbnail, Mode=OneWay}" Stretch="Uniform" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                    <TextBlock FontSize="13" Text="{x:Bind Name}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind TypeName}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind SizeText}" />
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+
+        <!-- 자세히 -->
+        <DataTemplate x:Key="DetailsTemplate" x:DataType="models:FileEntry">
+                            <Grid ColumnSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="20" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="140" />
+                                    <ColumnDefinition Width="120" />
+                                    <ColumnDefinition Width="90" />
+                                </Grid.ColumnDefinitions>
+                                <Image Grid.Column="0" Width="20" Height="20" Source="{x:Bind Thumbnail, Mode=OneWay}" Stretch="Uniform" />
+                                <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{x:Bind Name}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Grid.Column="2" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind ModifiedText}" />
+                                <TextBlock Grid.Column="3" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind TypeName}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Grid.Column="4" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind SizeText}" TextAlignment="Right" />
+                            </Grid>
+                        </DataTemplate>
+
+        <!-- 내용 -->
+        <DataTemplate x:Key="ContentTemplate" x:DataType="models:FileEntry">
+            <Grid Padding="4,6" ColumnSpacing="12" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="40" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Image Width="40" Height="40" Source="{x:Bind Thumbnail, Mode=OneWay}" Stretch="Uniform" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                    <TextBlock Text="{x:Bind Name}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind TypeName}" />
+                </StackPanel>
+                <StackPanel Grid.Column="2" MinWidth="180" VerticalAlignment="Center" Spacing="2">
+                    <TextBlock FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind ModifiedLabel}" />
+                    <TextBlock FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind SizeLabel}" />
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+
+        <ItemsPanelTemplate x:Key="RowsPanel">
+            <ItemsWrapGrid Orientation="Horizontal" />
+        </ItemsPanelTemplate>
+        <ItemsPanelTemplate x:Key="ColumnsPanel">
+            <ItemsWrapGrid Orientation="Vertical" />
+        </ItemsPanelTemplate>
     </UserControl.Resources>
 
     <Grid>
@@ -63,21 +153,51 @@
                 VerticalAlignment="Center"
                 KeyDown="AddressBox_KeyDown"
                 PlaceholderText="폴더 경로" />
-            <DropDownButton Grid.Column="5" Margin="0,0,4,0" VerticalAlignment="Center" ToolTipService.ToolTip="보기 방식">
+            <DropDownButton Grid.Column="5" Margin="0,0,4,0" VerticalAlignment="Center" ToolTipService.ToolTip="보기 방식 (Alt 또는 Ctrl + 마우스 휠로 크기 조절)">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                     <FontIcon FontSize="14" Glyph="&#xE8A9;" />
                     <TextBlock Text="보기" />
                 </StackPanel>
                 <DropDownButton.Flyout>
-                    <MenuFlyout Placement="BottomEdgeAlignedRight">
-                        <RadioMenuFlyoutItem x:Name="IconsMenuItem" Click="ViewIcons_Click" GroupName="ViewMode" IsChecked="True" Text="큰 아이콘">
+                    <MenuFlyout x:Name="ViewMenu" Placement="BottomEdgeAlignedRight">
+                        <RadioMenuFlyoutItem Click="ViewMode_Click" GroupName="ViewMode" Tag="ExtraLarge" Text="아주 큰 아이콘">
+                            <RadioMenuFlyoutItem.Icon>
+                                <FontIcon Glyph="&#xE8B9;" />
+                            </RadioMenuFlyoutItem.Icon>
+                        </RadioMenuFlyoutItem>
+                        <RadioMenuFlyoutItem Click="ViewMode_Click" GroupName="ViewMode" Tag="Large" Text="큰 아이콘">
                             <RadioMenuFlyoutItem.Icon>
                                 <FontIcon Glyph="&#xE8A9;" />
                             </RadioMenuFlyoutItem.Icon>
                         </RadioMenuFlyoutItem>
-                        <RadioMenuFlyoutItem x:Name="DetailsMenuItem" Click="ViewDetails_Click" GroupName="ViewMode" Text="자세히">
+                        <RadioMenuFlyoutItem Click="ViewMode_Click" GroupName="ViewMode" Tag="Medium" Text="보통 아이콘">
+                            <RadioMenuFlyoutItem.Icon>
+                                <FontIcon Glyph="&#xF0E2;" />
+                            </RadioMenuFlyoutItem.Icon>
+                        </RadioMenuFlyoutItem>
+                        <RadioMenuFlyoutItem Click="ViewMode_Click" GroupName="ViewMode" Tag="Small" Text="작은 아이콘">
+                            <RadioMenuFlyoutItem.Icon>
+                                <FontIcon Glyph="&#xE80A;" />
+                            </RadioMenuFlyoutItem.Icon>
+                        </RadioMenuFlyoutItem>
+                        <RadioMenuFlyoutItem Click="ViewMode_Click" GroupName="ViewMode" Tag="List" Text="목록">
                             <RadioMenuFlyoutItem.Icon>
                                 <FontIcon Glyph="&#xE8FD;" />
+                            </RadioMenuFlyoutItem.Icon>
+                        </RadioMenuFlyoutItem>
+                        <RadioMenuFlyoutItem Click="ViewMode_Click" GroupName="ViewMode" Tag="Details" Text="자세히">
+                            <RadioMenuFlyoutItem.Icon>
+                                <FontIcon Glyph="&#xE8EF;" />
+                            </RadioMenuFlyoutItem.Icon>
+                        </RadioMenuFlyoutItem>
+                        <RadioMenuFlyoutItem Click="ViewMode_Click" GroupName="ViewMode" Tag="Tiles" Text="타일">
+                            <RadioMenuFlyoutItem.Icon>
+                                <FontIcon Glyph="&#xECA5;" />
+                            </RadioMenuFlyoutItem.Icon>
+                        </RadioMenuFlyoutItem>
+                        <RadioMenuFlyoutItem Click="ViewMode_Click" GroupName="ViewMode" Tag="Content" Text="내용">
+                            <RadioMenuFlyoutItem.Icon>
+                                <FontIcon Glyph="&#xE8A5;" />
                             </RadioMenuFlyoutItem.Icon>
                         </RadioMenuFlyoutItem>
                         <MenuFlyoutSeparator />
@@ -134,35 +254,20 @@
                 </TreeView>
             </Border>
 
-            <!-- Large icons -->
+            <!-- Icon, list and tile views share one GridView; the template and panel change with the view. -->
             <GridView
                 x:Name="IconView"
                 Grid.Column="1"
                 Padding="8"
+                Background="Transparent"
                 ContainerContentChanging="Items_ContainerContentChanging"
+                ContextRequested="Items_ContextRequested"
                 DoubleTapped="Items_DoubleTapped"
                 IsItemClickEnabled="False"
-                ContextRequested="Items_ContextRequested"
+                ItemTemplate="{StaticResource IconTemplate}"
                 KeyDown="Items_KeyDown"
-                SelectionMode="Extended">
-                <GridView.ItemTemplate>
-                    <DataTemplate x:DataType="models:FileEntry">
-                        <StackPanel Width="112" Padding="4" Spacing="4" ToolTipService.ToolTip="{x:Bind Name}">
-                            <Grid Height="80">
-                                <Image MaxWidth="104" MaxHeight="80" Source="{x:Bind Thumbnail, Mode=OneWay}" Stretch="Uniform" />
-                            </Grid>
-                            <TextBlock
-                                Height="32"
-                                FontSize="12"
-                                MaxLines="2"
-                                Text="{x:Bind Name}"
-                                TextAlignment="Center"
-                                TextTrimming="CharacterEllipsis"
-                                TextWrapping="Wrap" />
-                        </StackPanel>
-                    </DataTemplate>
-                </GridView.ItemTemplate>
-            </GridView>
+                SelectionChanged="Items_SelectionChanged"
+                SelectionMode="Extended" />
 
             <!-- Details -->
             <Grid x:Name="DetailsPanel" Grid.Column="1" Visibility="Collapsed">
@@ -171,6 +276,7 @@
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
                 <Grid
+                    x:Name="DetailsHeader"
                     Grid.Row="0"
                     Padding="16,6,16,6"
                     BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
@@ -197,10 +303,13 @@
                 <ListView
                     x:Name="DetailsView"
                     Grid.Row="1"
+                    Background="Transparent"
+                    SelectionChanged="Items_SelectionChanged"
                     ContainerContentChanging="Items_ContainerContentChanging"
                     DoubleTapped="Items_DoubleTapped"
                     ContextRequested="Items_ContextRequested"
                     KeyDown="Items_KeyDown"
+                    ItemTemplate="{StaticResource DetailsTemplate}"
                     SelectionMode="Extended">
                     <ListView.ItemContainerStyle>
                         <Style TargetType="ListViewItem">
@@ -208,24 +317,6 @@
                             <Setter Property="Padding" Value="4,0" />
                         </Style>
                     </ListView.ItemContainerStyle>
-                    <ListView.ItemTemplate>
-                        <DataTemplate x:DataType="models:FileEntry">
-                            <Grid ColumnSpacing="12">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="20" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="140" />
-                                    <ColumnDefinition Width="120" />
-                                    <ColumnDefinition Width="90" />
-                                </Grid.ColumnDefinitions>
-                                <Image Grid.Column="0" Width="20" Height="20" Source="{x:Bind Thumbnail, Mode=OneWay}" Stretch="Uniform" />
-                                <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{x:Bind Name}" TextTrimming="CharacterEllipsis" />
-                                <TextBlock Grid.Column="2" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind ModifiedText}" />
-                                <TextBlock Grid.Column="3" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind TypeName}" TextTrimming="CharacterEllipsis" />
-                                <TextBlock Grid.Column="4" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind SizeText}" TextAlignment="Right" />
-                            </Grid>
-                        </DataTemplate>
-                    </ListView.ItemTemplate>
                 </ListView>
             </Grid>
 
@@ -238,6 +329,17 @@
                 IsHitTestVisible="False"
                 Text="이 폴더는 비어 있어요."
                 Visibility="Collapsed" />
+
+            <!-- Drag on empty space to select several items. -->
+            <Canvas x:Name="SelectionOverlay" Grid.Column="1" IsHitTestVisible="False">
+                <Rectangle
+                    x:Name="SelectionRect"
+                    Fill="{ThemeResource AccentFillColorSelectedTextBackgroundBrush}"
+                    Opacity="0.25"
+                    Stroke="{ThemeResource AccentFillColorDefaultBrush}"
+                    StrokeThickness="1"
+                    Visibility="Collapsed" />
+            </Canvas>
         </Grid>
 
         <TextBlock

@@ -65,6 +65,7 @@ public sealed partial class MainWindow : Window
         ThumbList.ItemsSource = _thumbs;
         Viewer.ZoomChanged += (_, _) => UpdateStatus();
         Browser.FileOpenRequested += (_, path) => OpenInNewWindow(path);
+        Browser.OwnerWindow = Microsoft.UI.Win32Interop.GetWindowFromWindowId(AppWindow.Id);
         Activated += OnActivated;
         PdfViewer.BackRequested += (_, _) => BackToBrowserFrom(PdfViewer.FilePath);
         TextViewer.BackRequested += (_, _) => BackToBrowserFrom(TextViewer.FilePath);
