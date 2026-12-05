@@ -17,6 +17,7 @@
         </Grid.ColumnDefinitions>
 
         <CommandBar
+            x:Name="Toolbar"
             Grid.Row="0"
             Grid.ColumnSpan="2"
             HorizontalAlignment="Left"
@@ -196,7 +197,7 @@
             TextAlignment="Center"
             TextWrapping="Wrap" />
 
-        <Grid Grid.Row="3"
+        <Grid x:Name="StatusBar" Grid.Row="3"
             Grid.ColumnSpan="2" Padding="12,4" ColumnSpacing="20">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />

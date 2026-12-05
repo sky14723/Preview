@@ -370,4 +370,12 @@ public sealed partial class DocumentView : UserControl
 
     /// <summary>Gives keyboard focus to this screen so its shortcuts work right away.</summary>
     public void FocusContent() => BackButton.Focus(FocusState.Programmatic);
+
+    /// <summary>Hides the toolbar and status bar (and page list) while the window is full screen.</summary>
+    public void SetFullScreen(bool on)
+    {
+        var chrome = on ? Visibility.Collapsed : Visibility.Visible;
+        Toolbar.Visibility = chrome;
+        StatusBar.Visibility = chrome;
+    }
 }

@@ -284,4 +284,13 @@ public sealed partial class SlideView : UserControl
             item.IsLoading = false;
         }
     }
+
+    /// <summary>Hides the toolbar and status bar (and page list) while the window is full screen.</summary>
+    public void SetFullScreen(bool on)
+    {
+        var chrome = on ? Visibility.Collapsed : Visibility.Visible;
+        Toolbar.Visibility = chrome;
+        StatusBar.Visibility = chrome;
+        ThumbList.Visibility = !on && ThumbToggle.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+    }
 }

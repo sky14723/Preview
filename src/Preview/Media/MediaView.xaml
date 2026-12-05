@@ -11,6 +11,7 @@
         </Grid.RowDefinitions>
 
         <CommandBar
+            x:Name="Toolbar"
             Grid.Row="0"
             HorizontalAlignment="Left"
             Background="Transparent"
@@ -91,7 +92,7 @@
             </StackPanel>
         </Grid>
 
-        <Grid Grid.Row="2" Padding="12,4" ColumnSpacing="20">
+        <Grid x:Name="StatusBar" Grid.Row="2" Padding="12,4" ColumnSpacing="20">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />

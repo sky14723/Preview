@@ -340,7 +340,7 @@ public sealed partial class MediaView : UserControl
                 LoopToggle.IsChecked = LoopToggle.IsChecked != true;
                 if (_player is { } lp) lp.IsLoopingEnabled = LoopToggle.IsChecked == true;
                 break;
-            case VirtualKey.F11 or VirtualKey.F:
+            case VirtualKey.F:
                 Player.IsFullWindow = !Player.IsFullWindow;
                 break;
             case VirtualKey.Escape when Player.IsFullWindow:
@@ -385,5 +385,13 @@ public sealed partial class MediaView : UserControl
     private void Loop_Click(object sender, RoutedEventArgs e)
     {
         if (_player is { } p) p.IsLoopingEnabled = LoopToggle.IsChecked == true;
+    }
+
+    /// <summary>Hides the toolbar and status bar (and page list) while the window is full screen.</summary>
+    public void SetFullScreen(bool on)
+    {
+        var chrome = on ? Visibility.Collapsed : Visibility.Visible;
+        Toolbar.Visibility = chrome;
+        StatusBar.Visibility = chrome;
     }
 }

@@ -53,6 +53,15 @@ public sealed partial class MainWindow : Window
             ArchiveViewer.UseCloseButton();
         }
 
+        var altEnter = new KeyboardAccelerator { Key = VirtualKey.Enter, Modifiers = VirtualKeyModifiers.Menu };
+        altEnter.Invoked += (_, args) =>
+        {
+            if (IsFullScreen || CanGoFullScreen) ToggleFullScreen();
+            args.Handled = true;
+        };
+        Root.KeyboardAccelerators.Add(altEnter);
+        Root.KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
+
         ThumbList.ItemsSource = _thumbs;
         Viewer.ZoomChanged += (_, _) => UpdateStatus();
         Browser.FileOpenRequested += (_, path) => OpenInNewWindow(path);
@@ -68,8 +77,9 @@ public sealed partial class MainWindow : Window
             ArchiveViewer.Close();
             BackToBrowserFrom(archive);
         };
-        ArchiveViewer.ImagesRequested += (_, request) => _ = ShowImageListAsync(request.Files, request.Index);
-        ArchiveViewer.FileRequested += (_, temp) => _ = OpenPathAsync(temp);
+        // Like the file list, files opened from an archive get their own window.
+        ArchiveViewer.ImagesRequested += (_, request) => OpenInNewWindow(w => w.ShowImageListAsync(request.Files, request.Index));
+        ArchiveViewer.FileRequested += (_, temp) => OpenInNewWindow(temp);
         SlideViewer.WindowsPreviewRequested += async (_, path) =>
         {
             ShowPanel(DocViewer);
@@ -115,6 +125,12 @@ public sealed partial class MainWindow : Window
     /// <summary>Shows one of the four screens and releases whatever the others were holding.</summary>
     private void ShowPanel(UIElement panel)
     {
+        if (IsFullScreen && (ReferenceEquals(panel, Browser) || ReferenceEquals(panel, Editor) || ReferenceEquals(panel, ArchiveViewer)))
+        {
+            panel.Visibility = Visibility.Visible; // so CanGoFullScreen reads the new screen
+            ToggleFullScreen();
+        }
+
         foreach (UIElement p in (UIElement[])[Browser, ViewerPanel, PdfViewer, TextViewer, DocViewer, SlideViewer, MediaViewer, ArchiveViewer, Editor])
         {
             p.Visibility = ReferenceEquals(p, panel) ? Visibility.Visible : Visibility.Collapsed;
@@ -174,14 +190,16 @@ public sealed partial class MainWindow : Window
     private MainWindow? _justOpened;
     private DateTime _justOpenedAt;
 
-    private async void OpenInNewWindow(string path)
+    private void OpenInNewWindow(string path) => OpenInNewWindow(w => w.OpenPathAsync(path));
+
+    private async void OpenInNewWindow(Func<MainWindow, Task> open)
     {
         var window = new MainWindow(viewerWindow: true);
         App.Track(window);
         _justOpened = window;
         _justOpenedAt = DateTime.UtcNow;
         window.Activate();
-        _ = window.OpenPathAsync(path);
+        _ = open(window);
 
         // The rest of the double-click (mouse up, list focus) lands on the list window after this
         // returns and pulls it back in front. Bring the new window forward once that has settled;
@@ -638,6 +656,24 @@ public sealed partial class MainWindow : Window
 
     private void Root_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
     {
+        // Full screen works the same in every viewer.
+        bool alt = IsDown(VirtualKey.Menu);
+        if ((e.Key == VirtualKey.Enter && alt) || e.Key == VirtualKey.F11)
+        {
+            if (IsFullScreen || CanGoFullScreen)
+            {
+                ToggleFullScreen();
+                e.Handled = true;
+                return;
+            }
+        }
+        else if (e.Key == VirtualKey.Escape && IsFullScreen)
+        {
+            ToggleFullScreen();
+            e.Handled = true;
+            return;
+        }
+
         // Every screen's shortcuts are handled here, at the top of the window, so they work
         // wherever focus happens to be (a toolbar button, the canvas, or nothing at all).
         if (Editor.Visibility == Visibility.Visible) { Editor.HandleKey(e); return; }
@@ -733,15 +769,26 @@ public sealed partial class MainWindow : Window
         if (visible) SyncThumbSelection();
     }
 
+    /// <summary>Full screen for every viewer (image, PDF, text, documents, slides, video): F11 or Alt+Enter.</summary>
     private void ToggleFullScreen()
     {
         bool enter = !IsFullScreen;
+        if (enter && !CanGoFullScreen) return;
         AppWindow.SetPresenter(enter ? AppWindowPresenterKind.FullScreen : AppWindowPresenterKind.Overlapped);
         var chrome = enter ? Visibility.Collapsed : Visibility.Visible;
         Toolbar.Visibility = chrome;
         StatusBar.Visibility = chrome;
         ThumbList.Visibility = !enter && _thumbsVisible ? Visibility.Visible : Visibility.Collapsed;
+        PdfViewer.SetFullScreen(enter);
+        TextViewer.SetFullScreen(enter);
+        DocViewer.SetFullScreen(enter);
+        SlideViewer.SetFullScreen(enter);
+        MediaViewer.SetFullScreen(enter);
     }
+
+    /// <summary>The file list, archive list and editor stay windowed.</summary>
+    private bool CanGoFullScreen =>
+        Browser.Visibility != Visibility.Visible && Editor.Visibility != Visibility.Visible && ArchiveViewer.Visibility != Visibility.Visible;
 
     // ---- Toolbar ----------------------------------------------------------
 
