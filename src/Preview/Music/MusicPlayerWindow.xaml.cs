@@ -107,18 +107,8 @@ public sealed partial class MusicPlayerWindow : Window
         if (File.Exists(png)) TitleIcon.Source = new BitmapImage(new Uri(png));
         SetTitle(null);
 
-        AppWindow.Resize(new Windows.Graphics.SizeInt32(Scale(400), Scale(MiniHeight)));
-        if (AppWindow.Presenter is OverlappedPresenter presenter)
-        {
-            try
-            {
-                presenter.PreferredMinimumWidth = Scale(340);
-                presenter.PreferredMinimumHeight = Scale(260);
-            }
-            catch
-            {
-            }
-        }
+        AppWindow.Resize(new Windows.Graphics.SizeInt32(Scale(400), Scale(FullHeight)));
+        ApplyPlayerSize();
 
         // Title, artist and album stay on one line and scroll sideways when they don't fit.
         bool marquees = false;
@@ -129,6 +119,15 @@ public sealed partial class MusicPlayerWindow : Window
             Marquee.Attach(TrackTitle);
             Marquee.Attach(TrackArtist);
             Marquee.Attach(TrackAlbum);
+            Marquee.Attach(MiniTitle);
+            // Moved to a screen with another scale: the fixed height is in pixels, so set it again.
+            double lastScale = Root.XamlRoot.RasterizationScale;
+            Root.XamlRoot.Changed += (_, _) =>
+            {
+                if (Root.XamlRoot.RasterizationScale == lastScale) return;
+                lastScale = Root.XamlRoot.RasterizationScale;
+                ApplyPlayerSize();
+            };
         };
 
         TitleDrag.Loaded += (_, _) => UpdateTitleBarInsets();
@@ -138,7 +137,7 @@ public sealed partial class MusicPlayerWindow : Window
         _player.Opened += OnMediaOpened;
         _player.Ended += OnMediaEnded;
         _player.Failed += OnMediaFailed;
-        _player.PlayingChanged += playing => PlayGlyph.Glyph = playing ? "" : "";
+        _player.PlayingChanged += playing => PlayGlyph.Glyph = MiniPlayGlyph.Glyph = playing ? "" : "";
         _player.NextPressed += () => Next(manual: true);
         _player.PreviousPressed += Previous;
 
@@ -216,6 +215,7 @@ public sealed partial class MusicPlayerWindow : Window
         Title = WindowTitle;
         TitleText.Text = WindowTitle;
         _tray?.SetTip(song is null ? WindowTitle : $"{song} - {WindowTitle}");
+        MiniTitle.Text = song ?? "재생할 곡이 없어요";
         _nowPlaying = song;
     }
 
@@ -424,6 +424,7 @@ public sealed partial class MusicPlayerWindow : Window
         TrackFormat.Text = track.Info?.Format ?? string.Empty;
         ArtImage.Source = null;
         _infoArt.Source = null;
+        MiniArt.Source = null;
         ArtPlaceholder.Visibility = Visibility.Visible;
         PositionText.Text = "0:00";
         DurationText.Text = track.DurationText.Length > 0 ? track.DurationText : "0:00";
@@ -454,6 +455,7 @@ public sealed partial class MusicPlayerWindow : Window
         if (version != _openVersion || art is null) return;
         ArtImage.Source = art;
         _infoArt.Source = art;
+        MiniArt.Source = art;
         ArtPlaceholder.Visibility = Visibility.Collapsed;
     }
 
@@ -625,6 +627,7 @@ public sealed partial class MusicPlayerWindow : Window
         var position = _player.Position;
         var duration = _player.Duration;
         PositionText.Text = FormatTime(position);
+        if (_mini) MiniTime.Text = duration > TimeSpan.Zero ? $"{FormatTime(position)} / {FormatTime(duration)}" : FormatTime(position);
         if (duration > TimeSpan.Zero) SetSeek(position.TotalSeconds / duration.TotalSeconds);
         UpdateLyricHighlight(position);
     }
@@ -696,7 +699,57 @@ public sealed partial class MusicPlayerWindow : Window
 
     // ---- Panels and window size ---------------------------------------------------------
 
-    private const double MiniHeight = 300;
+    // ---- Player size: fixed height, free width; mini player -------------------------------
+
+    private const double FullHeight = 300;
+    private const double MiniHeight = 92;
+    private bool _mini;
+
+    private void Mini_Click(object sender, RoutedEventArgs e) => SetMini(MiniToggle.IsChecked == true);
+
+    private void SetMini(bool mini)
+    {
+        _mini = mini;
+        MiniToggle.IsChecked = mini;
+        MiniGlyph.Glyph = mini ? "\uE740" : "\uE73F";
+        ToolTipService.SetToolTip(MiniToggle, mini ? "크게 보기 (N)" : "미니 플레이어 (N)");
+        var full = mini ? Visibility.Collapsed : Visibility.Visible;
+        FullNowPlaying.Visibility = FullPosition.Visibility = FullTransport.Visibility = FullVolume.Visibility = full;
+        MiniBar.Visibility = mini ? Visibility.Visible : Visibility.Collapsed;
+        ApplyPlayerSize();
+        UpdatePosition();
+    }
+
+    /// <summary>The player can't be maximized and its height is fixed; only the width changes.</summary>
+    private void ApplyPlayerSize()
+    {
+        int height = Scale(_mini ? MiniHeight : FullHeight);
+        try
+        {
+            if (AppWindow.Presenter is OverlappedPresenter p)
+            {
+                p.IsMaximizable = false;
+                if (p.State == OverlappedPresenterState.Maximized) p.Restore();
+                p.PreferredMaximumHeight = null;
+                p.PreferredMinimumHeight = height;
+                p.PreferredMaximumHeight = height;
+                p.PreferredMinimumWidth = Scale(_mini ? 280 : 340);
+            }
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.Write($"player size: {ex.Message}");
+        }
+
+        try
+        {
+            if (AppWindow.Size.Height != height) AppWindow.Resize(new Windows.Graphics.SizeInt32(AppWindow.Size.Width, height));
+        }
+        catch
+        {
+        }
+    }
+
 
     private void List_Click(object sender, RoutedEventArgs e) => SetPlaylistWindow(ListToggle.IsChecked == true);
 
@@ -927,6 +980,9 @@ public sealed partial class MusicPlayerWindow : Window
             case VirtualKey.E:
                 SetEqualizerWindow(EqToggle.IsChecked != true);
                 break;
+            case VirtualKey.N:
+                SetMini(!_mini);
+                break;
             case VirtualKey.T:
                 PinToggle.IsChecked = PinToggle.IsChecked != true;
                 ApplyPin();
@@ -958,6 +1014,7 @@ public sealed partial class MusicPlayerWindow : Window
             _shuffle = key?.GetValue("Shuffle") is int s && s != 0;
             if (key?.GetValue("Repeat") is int r and >= 0 and <= 2) _repeat = (RepeatMode)r;
             PinToggle.IsChecked = key?.GetValue("OnTop") is int t && t != 0;
+            if (key?.GetValue("Mini") is int mini && mini != 0) SetMini(true);
             if (key?.GetValue("CloseAction") is int c and >= 0 and <= 2) _closeAction = (CloseAction)c;
             LoadEqualizerSettings(key);
         }
@@ -980,6 +1037,7 @@ public sealed partial class MusicPlayerWindow : Window
             key.SetValue("Shuffle", _shuffle ? 1 : 0, RegistryValueKind.DWord);
             key.SetValue("Repeat", (int)_repeat, RegistryValueKind.DWord);
             key.SetValue("OnTop", PinToggle.IsChecked == true ? 1 : 0, RegistryValueKind.DWord);
+            key.SetValue("Mini", _mini ? 1 : 0, RegistryValueKind.DWord);
             key.SetValue("CloseAction", (int)_closeAction, RegistryValueKind.DWord);
             SaveEqualizerSettings(key);
             SaveSides(key);

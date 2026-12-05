@@ -65,23 +65,36 @@
                     Opacity="0.8"
                     TextTrimming="CharacterEllipsis" />
             </Grid>
-            <ToggleButton
-                x:Name="PinToggle"
-                Grid.Column="2"
-                Width="32"
-                Height="28"
-                Padding="0"
-                VerticalAlignment="Center"
-                Background="Transparent"
-                BorderThickness="0"
-                Click="Pin_Click"
-                ToolTipService.ToolTip="항상 위에 (T)">
-                <FontIcon FontSize="13" Glyph="&#xE718;" />
-            </ToggleButton>
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2">
+                <ToggleButton
+                    x:Name="MiniToggle"
+                    Width="32"
+                    Height="28"
+                    Padding="0"
+                    VerticalAlignment="Center"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    Click="Mini_Click"
+                    ToolTipService.ToolTip="미니 플레이어 (N)">
+                    <FontIcon x:Name="MiniGlyph" FontSize="13" Glyph="&#xE73F;" />
+                </ToggleButton>
+                <ToggleButton
+                    x:Name="PinToggle"
+                    Width="32"
+                    Height="28"
+                    Padding="0"
+                    VerticalAlignment="Center"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    Click="Pin_Click"
+                    ToolTipService.ToolTip="항상 위에 (T)">
+                    <FontIcon FontSize="13" Glyph="&#xE718;" />
+                </ToggleButton>
+            </StackPanel>
         </Grid>
 
         <!-- Now playing -->
-        <Grid Grid.Row="1" Padding="18,8,18,0" ColumnSpacing="14">
+        <Grid x:Name="FullNowPlaying" Grid.Row="1" Padding="18,8,18,0" ColumnSpacing="14">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
@@ -130,7 +143,7 @@
         </Grid>
 
         <!-- Position -->
-        <Grid Grid.Row="2" Margin="18,6,18,0">
+        <Grid x:Name="FullPosition" Grid.Row="2" Margin="18,6,18,0">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
@@ -159,7 +172,7 @@
         </Grid>
 
         <!-- Transport -->
-        <Grid Grid.Row="3" Margin="12,2,12,0">
+        <Grid x:Name="FullTransport" Grid.Row="3" Margin="12,2,12,0">
             <StackPanel HorizontalAlignment="Center" Orientation="Horizontal" Spacing="8">
                 <Button
                     x:Name="ShuffleButton"
@@ -195,7 +208,7 @@
         </Grid>
 
         <!-- Volume and panels -->
-        <Grid Grid.Row="4" Margin="14,4,14,6" ColumnSpacing="4">
+        <Grid x:Name="FullVolume" Grid.Row="4" Margin="14,4,14,6" ColumnSpacing="4">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" MaxWidth="160" />
@@ -273,5 +286,54 @@
             </Button>
         </Grid>
 
+        <!-- Mini player: one line instead of rows 1-4 -->
+        <Grid
+            x:Name="MiniBar"
+            Grid.Row="1"
+            Grid.RowSpan="4"
+            Padding="10,0,8,6"
+            VerticalAlignment="Top"
+            ColumnSpacing="10"
+            Visibility="Collapsed">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Border
+                Width="40"
+                Height="40"
+                Background="#22FFFFFF"
+                CornerRadius="4">
+                <Grid>
+                    <FontIcon FontSize="16" Glyph="&#xE8D6;" Opacity="0.45" />
+                    <Image x:Name="MiniArt" Stretch="UniformToFill" />
+                </Grid>
+            </Border>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="0">
+                <TextBlock
+                    x:Name="MiniTitle"
+                    FontSize="13"
+                    FontWeight="SemiBold"
+                    Text="재생할 곡이 없어요"
+                    TextTrimming="CharacterEllipsis" />
+                <TextBlock
+                    x:Name="MiniTime"
+                    FontSize="11"
+                    Opacity="0.6"
+                    Text="0:00 / 0:00" />
+            </StackPanel>
+            <StackPanel Grid.Column="2" VerticalAlignment="Center" Orientation="Horizontal" Spacing="0">
+                <Button Click="Previous_Click" Style="{StaticResource SmallIconButton}" ToolTipService.ToolTip="이전 곡 (Ctrl+←)">
+                    <FontIcon FontSize="13" Glyph="&#xE892;" />
+                </Button>
+                <Button Click="PlayPause_Click" Style="{StaticResource SmallIconButton}" ToolTipService.ToolTip="재생/일시 정지 (Space)">
+                    <FontIcon x:Name="MiniPlayGlyph" FontSize="15" Glyph="&#xE768;" />
+                </Button>
+                <Button Click="Next_Click" Style="{StaticResource SmallIconButton}" ToolTipService.ToolTip="다음 곡 (Ctrl+→)">
+                    <FontIcon FontSize="13" Glyph="&#xE893;" />
+                </Button>
+            </StackPanel>
+        </Grid>
     </Grid>
 </Window>
