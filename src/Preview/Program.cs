@@ -13,6 +13,12 @@ public static class Program
     public static int Main(string[] args)
     {
         if (args.Length > 0 && args[0] == Watchdog.Argument) return Watchdog.Run();
+        if (args.Length > 0 && args[0] == "--unregister")
+        {
+            // Used by the uninstaller: remove file associations without starting any UI.
+            try { Shell.FileAssociation.Unregister(); } catch { }
+            return 0;
+        }
 
         WinRT.ComWrappersSupport.InitializeComWrappers();
         Application.Start(p =>

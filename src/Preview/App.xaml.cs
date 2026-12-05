@@ -90,6 +90,7 @@ public partial class App : Application
         _window.Activate();
         if (viewerProcess) _window.BringToFront();
         if (previousCrash is not null) _window.ShowPreviousCrash(previousCrash);
+        else if (!viewerProcess) _window.CheckForUpdateLater();
 
         // Keep "Open with" pointing at this copy if the app folder was moved.
         _ = Task.Run(Shell.FileAssociation.RefreshIfRegistered);

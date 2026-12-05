@@ -32,6 +32,7 @@ public sealed partial class FileBrowserView : UserControl
         BuildRoots();
         FolderTree.ItemsSource = _roots;
         UpdateNavButtons();
+        UpdateMenuItem.Text = $"업데이트 확인 (현재 {Update.UpdateService.CurrentText})";
     }
 
     /// <summary>Raised when the user opens a file this app can show (e.g. an image).</summary>
@@ -441,6 +442,8 @@ public sealed partial class FileBrowserView : UserControl
         else menu.ShowAt((FrameworkElement)sender);
         args.Handled = true;
     }
+
+    private async void CheckUpdate_Click(object sender, RoutedEventArgs e) => await Update.UpdateDialog.CheckAsync(XamlRoot, manual: true);
 
     private async void DefaultApp_Click(object sender, RoutedEventArgs e) => await FileAssociationDialog.ShowAsync(XamlRoot);
 

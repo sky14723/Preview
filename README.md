@@ -147,6 +147,13 @@ mp4, mov, mkv, webm, avi, wmv, ts, 3gp 등 동영상과 mp3, m4a, wav, flac, ogg
 - 앱이 갑자기 꺼졌다면(네이티브 오류, 강제 종료 포함) 다음에 켤 때 "지난번에 앱이 비정상 종료됐어요" 창이 뜨고, 남은 오류 기록을 보여주고 복사하거나 기록 폴더를 열 수 있어요.
 - 기록은 `%LOCALAPPDATA%\Preview\crash.log`, `diagnostics.log`에 남아요.
 
+## 설치와 업데이트
+
+- **설치:** Releases의 `Preview-<버전>-win-x64-setup.exe`(ARM PC는 `win-arm64`)를 실행하세요. 관리자 권한 없이 `%LOCALAPPDATA%\Programs\Preview`에 설치되고, 시작 메뉴에 "미리보기"가 생겨요. 제거하면 파일 연결도 같이 지워요.
+- **업데이트 확인:** 파일 목록이나 파일을 열 때 잠깐 뒤 [`updates/latest.json`](updates/latest.json)을 확인해요. 새 버전이 있으면 "지금 업데이트 / 나중에"를 물어보고, "나중에"를 고르면 그 버전은 하루 동안 다시 묻지 않아요. 탐색기 화면의 "보기 → 업데이트 확인"으로 직접 확인할 수도 있어요.
+- **업데이트 과정:** Preview가 zip을 내려받아 SHA-256을 확인한 뒤, 별도 프로그램 `PreviewUpdater.exe`를 임시 폴더에서 실행하고 꺼져요. 업데이트 프로그램은 같은 폴더에서 실행 중인 Preview 창(뷰어 창, 감시 프로세스 포함)을 모두 닫고 파일을 바꾼 다음 Preview를 다시 열어요. 중간에 실패하면 이전 파일을 되돌려 놓아요.
+- **새 버전 내기:** `git tag v1.0.1 && git push origin v1.0.1`이면 Actions가 x64·ARM64 빌드, 설치 프로그램, 업데이트 zip을 만들어 GitHub Release에 올리고 `updates/latest.json`을 갱신해요. 자세한 형식은 [updates/README.md](updates/README.md)에 있어요.
+
 ## 빌드
 
 Visual Studio 2026(“WinUI 애플리케이션 개발” 워크로드) 또는 .NET 10 SDK와 C++ 빌드 도구가 필요해요.
@@ -154,6 +161,8 @@ Visual Studio 2026(“WinUI 애플리케이션 개발” 워크로드) 또는 .N
 ```powershell
 ./build/fetch-7za.ps1   # 7za.exe를 third_party/7za에 받아 둬요 (처음 한 번)
 dotnet publish src/Preview/Preview.csproj -c Release -r win-x64 -p:Platform=x64 -o out/win-x64
+dotnet publish src/Preview.Updater/Preview.Updater.csproj -c Release -r win-x64 -o out/updater-x64
+copy out\updater-x64\PreviewUpdater.exe out\win-x64\
 ```
 
 `out/win-x64/Preview.exe`를 실행하면 돼요. GitHub에 올릴 때마다 Actions가 x64·ARM64로 빌드하고, 결과물을 Artifacts로 내려받을 수 있어요.

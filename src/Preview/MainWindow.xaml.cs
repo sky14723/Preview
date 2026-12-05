@@ -253,6 +253,18 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    /// <summary>Looks for a new version in the background once the window is up, and offers it.</summary>
+    internal void CheckForUpdateLater()
+    {
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, async () =>
+        {
+            for (int i = 0; i < 50 && Root.XamlRoot is null; i++) await Task.Delay(50);
+            if (Root.XamlRoot is null) return;
+            await Task.Delay(1500); // let the first file or folder show before the network call
+            await Update.UpdateDialog.CheckAsync(Root.XamlRoot, manual: false);
+        });
+    }
+
     /// <summary>Tells the user the last run ended unexpectedly, with what we know about why.</summary>
     internal void ShowPreviousCrash(CrashMonitor.PreviousCrash crash)
     {

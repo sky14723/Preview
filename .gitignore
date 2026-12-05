@@ -6,3 +6,4 @@ out/
 *.suo
 *.binlog
 third_party/7za/
+dist/

@@ -2,6 +2,8 @@ name: Build
 
 on:
   push:
+    branches: ['**']
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
@@ -19,31 +21,134 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
+      - name: Version
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF -like 'refs/tags/v*') { $ver = $env:GITHUB_REF_NAME.Substring(1) }
+          else { $ver = ([xml](Get-Content src/Preview/Preview.csproj)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1 }
+          "Version $ver"
+          "VERSION=$ver" >> $env:GITHUB_ENV
+
       - name: Fetch 7-Zip (7za.exe)
         shell: pwsh
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: ./build/fetch-7za.ps1
 
-      - name: Publish (Native AOT, self-contained)
-        run: dotnet publish src/Preview/Preview.csproj -c Release -r win-${{ matrix.arch }} -p:Platform=${{ matrix.arch }} -o out/win-${{ matrix.arch }}
+      - name: Publish Preview (Native AOT, self-contained)
+        run: dotnet publish src/Preview/Preview.csproj -c Release -r win-${{ matrix.arch }} -p:Platform=${{ matrix.arch }} -p:Version=${{ env.VERSION }} -o out/win-${{ matrix.arch }}
 
-      - name: Output size
+      - name: Publish updater
+        run: dotnet publish src/Preview.Updater/Preview.Updater.csproj -c Release -r win-${{ matrix.arch }} -p:Version=${{ env.VERSION }} -o out/updater-${{ matrix.arch }}
+
+      - name: Assemble
         shell: pwsh
         run: |
-          if (-not (Test-Path out/win-${{ matrix.arch }}/7za.exe)) { throw '7za.exe is missing from the output' }
-          $files = Get-ChildItem out/win-${{ matrix.arch }} -Recurse -File -Exclude *.pdb
+          $app = "out/win-${{ matrix.arch }}"
+          Copy-Item "out/updater-${{ matrix.arch }}/PreviewUpdater.exe" $app
+          New-Item -ItemType Directory -Force "out/symbols-${{ matrix.arch }}" | Out-Null
+          Get-ChildItem $app -Filter *.pdb -Recurse | Move-Item -Destination "out/symbols-${{ matrix.arch }}" -Force
+          Copy-Item "out/updater-${{ matrix.arch }}/*.pdb" "out/symbols-${{ matrix.arch }}" -ErrorAction SilentlyContinue
+          foreach ($f in 'Preview.exe', 'PreviewUpdater.exe', '7za.exe') {
+            if (-not (Test-Path "$app/$f")) { throw "$f is missing from the output" }
+          }
+          $files = Get-ChildItem $app -Recurse -File
           "{0:N1} MB in {1} files" -f (($files | Measure-Object Length -Sum).Sum / 1MB), $files.Count
           $files | Sort-Object Length -Descending | Select-Object -First 10 Name, @{n='MB';e={[math]::Round($_.Length/1MB,2)}} | Format-Table -AutoSize
+
+      - name: Update zip
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          $zip = "dist/Preview-$env:VERSION-win-${{ matrix.arch }}.zip"
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          [IO.Compression.ZipFile]::CreateFromDirectory((Resolve-Path "out/win-${{ matrix.arch }}"), (Join-Path $PWD $zip), [IO.Compression.CompressionLevel]::Optimal, $false)
+          "{0}: {1:N1} MB" -f $zip, ((Get-Item $zip).Length / 1MB)
+
+      - name: Installer (Inno Setup)
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress | Out-Null
+          }
+          if (-not (Test-Path $iscc)) { throw 'Inno Setup is not available' }
+          $korean = Join-Path (Split-Path $iscc) 'Languages\Korean.isl'
+          if (-not (Test-Path $korean)) {
+            $korean = Join-Path $env:RUNNER_TEMP 'Korean.isl'
+            Invoke-WebRequest 'https://raw.githubusercontent.com/jrsoftware/issrc/main/Files/Languages/Unofficial/Korean.isl' -OutFile $korean
+          }
+          & $iscc /Q "/DAppVersion=$env:VERSION" "/DArch=${{ matrix.arch }}" "/DSourceDir=$PWD\out\win-${{ matrix.arch }}" "/DOutputDir=$PWD\dist" "/DKoreanIsl=$korean" installer\Preview.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed with $LASTEXITCODE" }
+          Get-ChildItem dist | Format-Table Name, Length -AutoSize
 
       - uses: actions/upload-artifact@v7
         with:
           name: Preview-win-${{ matrix.arch }}
-          path: |
-            out/win-${{ matrix.arch }}
-            !out/win-${{ matrix.arch }}/*.pdb
+          path: out/win-${{ matrix.arch }}
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Preview-win-${{ matrix.arch }}-setup
+          path: dist/*-setup.exe
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist-${{ matrix.arch }}
+          path: dist/*
 
       - uses: actions/upload-artifact@v7
         with:
           name: Preview-win-${{ matrix.arch }}-symbols
-          path: out/win-${{ matrix.arch }}/*.pdb
+          path: out/symbols-${{ matrix.arch }}
+
+  # A pushed tag like v1.2.3 publishes a GitHub Release and points updates/latest.json at it,
+  # which is what running copies of Preview check for updates.
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: dist-*
+          merge-multiple: true
+          path: dist
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ver="${GITHUB_REF_NAME#v}"
+          ls -l dist
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "Preview $ver" --generate-notes
+
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          path: repo
+
+      - name: Update updates/latest.json on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ver="${GITHUB_REF_NAME#v}"
+          base="https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME"
+          notes="$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json body -q .body | head -c 2000)"
+          entry() {
+            f="dist/Preview-$ver-$1.zip"
+            jq -n --arg url "$base/$(basename "$f")" --arg sha "$(sha256sum "$f" | cut -d' ' -f1)" --argjson size "$(stat -c%s "$f")" '{url:$url, sha256:$sha, size:$size}'
+          }
+          mkdir -p repo/updates
+          jq -n --arg version "$ver" --arg published "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg notes "$notes" \
+            --argjson x64 "$(entry win-x64)" --argjson arm64 "$(entry win-arm64)" \
+            '{version:$version, published:$published, notes:$notes, files:{"win-x64":$x64, "win-arm64":$arm64}}' > repo/updates/latest.json
+          cat repo/updates/latest.json
+          cd repo
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add updates/latest.json
+          git commit -m "Update to $ver [skip ci]"
+          git push origin HEAD:main

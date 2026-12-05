@@ -82,6 +82,12 @@
                         </RadioMenuFlyoutItem>
                         <MenuFlyoutSeparator />
                         <ToggleMenuFlyoutItem x:Name="ShowAllMenuItem" Click="ShowAll_Click" Text="모든 파일 보기" />
+                        <MenuFlyoutSeparator />
+                        <MenuFlyoutItem x:Name="UpdateMenuItem" Click="CheckUpdate_Click" Text="업데이트 확인">
+                            <MenuFlyoutItem.Icon>
+                                <FontIcon Glyph="&#xE895;" />
+                            </MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
                     </MenuFlyout>
                 </DropDownButton.Flyout>
             </DropDownButton>
