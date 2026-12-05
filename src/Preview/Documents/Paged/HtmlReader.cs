@@ -328,7 +328,7 @@ public sealed partial class HtmlReader
             switch (child)
             {
                 case HtmlTextNode text:
-                    AddText(text.DeEntitizeValue, style);
+                    AddText(HtmlEntity.DeEntitize(text.Text), style);
                     break;
                 case { NodeType: HtmlNodeType.Element } el:
                     Element(el, style);
