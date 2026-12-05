@@ -207,10 +207,10 @@ internal sealed class AudioEngine : IDisposable
             _eq.Add(def);
         }
 
-        graph.UnrecoverableErrorOccurred += (_, args) =>
+        graph.UnrecoverableErrorOccurred += (sender, args) =>
         {
             var error = args.Error;
-            _ui.TryEnqueue(() => _ = RecoverAsync(error));
+            _ui.TryEnqueue(() => RecoverAsync(error).ContinueWith(t => Diagnostics.Write($"audio recover: {t.Exception}"), TaskContinuationOptions.OnlyOnFaulted));
         };
 
         _graph = graph;
