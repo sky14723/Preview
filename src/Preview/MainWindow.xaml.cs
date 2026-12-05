@@ -36,6 +36,8 @@ public sealed partial class MainWindow : Window
         ThumbList.ItemsSource = _thumbs;
         Viewer.ZoomChanged += (_, _) => UpdateStatus();
         Browser.FileOpenRequested += (_, path) => _ = OpenPathAsync(path);
+        PdfViewer.BackRequested += (_, _) => BackToBrowserFrom(PdfViewer.FilePath);
+        TextViewer.BackRequested += (_, _) => BackToBrowserFrom(TextViewer.FilePath);
         Closed += (_, _) => _cache.Clear();
     }
 
@@ -45,26 +47,38 @@ public sealed partial class MainWindow : Window
     public void ShowBrowser(string? folder = null, string? select = null)
     {
         if (IsFullScreen) ToggleFullScreen();
-        ViewerPanel.Visibility = Visibility.Collapsed;
-        Browser.Visibility = Visibility.Visible;
+        ShowPanel(Browser);
         Title = AppName;
 
         if (folder is not null) Browser.Navigate(folder, select);
         else if (Browser.CurrentFolder is null) Browser.Navigate(FileBrowserView.DefaultFolder);
         Browser.FocusList();
 
-        // Leaving the viewer: free decoded images right away.
-        _loadToken++;
-        _current = null;
-        Viewer.ShowMessage(string.Empty);
-        _cache.Clear();
     }
 
-    private void ShowViewer()
+    private void ShowViewer() => ShowPanel(ViewerPanel);
+
+    /// <summary>Shows one of the four screens and releases whatever the others were holding.</summary>
+    private void ShowPanel(UIElement panel)
     {
-        Browser.Visibility = Visibility.Collapsed;
-        ViewerPanel.Visibility = Visibility.Visible;
+        foreach (UIElement p in (UIElement[])[Browser, ViewerPanel, PdfViewer, TextViewer])
+        {
+            p.Visibility = ReferenceEquals(p, panel) ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        if (!ReferenceEquals(panel, PdfViewer)) PdfViewer.Close();
+        if (!ReferenceEquals(panel, TextViewer)) TextViewer.Close();
+        if (!ReferenceEquals(panel, ViewerPanel))
+        {
+            _loadToken++;
+            _current = null;
+            Viewer.ShowMessage(string.Empty);
+            _cache.Clear();
+        }
     }
+
+    private void BackToBrowserFrom(string? file) =>
+        ShowBrowser(file is null ? null : Path.GetDirectoryName(file), file);
 
     /// <summary>A file opens in the viewer; a folder opens in the browser.</summary>
     public async Task OpenPathAsync(string path)
@@ -80,6 +94,20 @@ public sealed partial class MainWindow : Window
         {
             if (!IsViewerVisible) ShowBrowser();
             return;
+        }
+
+        switch (FileKinds.Get(path))
+        {
+            case FileKind.Pdf:
+                ShowPanel(PdfViewer);
+                Title = $"{Path.GetFileName(path)} - {AppName}";
+                await PdfViewer.OpenAsync(path);
+                return;
+            case FileKind.Text:
+                ShowPanel(TextViewer);
+                Title = $"{Path.GetFileName(path)} - {AppName}";
+                await TextViewer.OpenAsync(path);
+                return;
         }
 
         try

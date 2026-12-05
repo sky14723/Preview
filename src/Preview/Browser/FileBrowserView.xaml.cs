@@ -158,7 +158,7 @@ public sealed partial class FileBrowserView : UserControl
         {
             Navigate(entry.FullPath);
         }
-        else if (FolderNavigator.IsSupported(entry.FullPath))
+        else if (FileKinds.IsPreviewable(entry.FullPath))
         {
             FileOpenRequested?.Invoke(this, entry.FullPath);
         }
@@ -321,7 +321,7 @@ public sealed partial class FileBrowserView : UserControl
         else if (File.Exists(path))
         {
             Navigate(Path.GetDirectoryName(path)!, select: path);
-            if (FolderNavigator.IsSupported(path)) FileOpenRequested?.Invoke(this, path);
+            if (FileKinds.IsPreviewable(path)) FileOpenRequested?.Invoke(this, path);
         }
         else
         {

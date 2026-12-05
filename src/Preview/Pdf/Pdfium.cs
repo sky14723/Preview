@@ -1,0 +1,92 @@
+using System.Runtime.InteropServices;
+
+namespace Preview.Pdf;
+
+/// <summary>P/Invoke surface for PDFium (the PDF engine used by Chrome). Not thread-safe: callers serialize with <see cref="PdfDocument.Gate"/>.</summary>
+internal static partial class Pdfium
+{
+    private const string Lib = "pdfium";
+
+    public const int FPDF_ANNOT = 0x01;
+    public const int FPDFBitmap_BGRA = 4;
+    public const uint FPDF_ERR_PASSWORD = 4;
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct FsSizeF
+    {
+        public float Width;
+        public float Height;
+    }
+
+    [LibraryImport(Lib)]
+    public static partial void FPDF_InitLibrary();
+
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
+    public static partial nint FPDF_LoadDocument(string filePath, string? password);
+
+    [LibraryImport(Lib)]
+    public static partial uint FPDF_GetLastError();
+
+    [LibraryImport(Lib)]
+    public static partial void FPDF_CloseDocument(nint document);
+
+    [LibraryImport(Lib)]
+    public static partial int FPDF_GetPageCount(nint document);
+
+    [LibraryImport(Lib)]
+    public static partial int FPDF_GetPageSizeByIndexF(nint document, int pageIndex, out FsSizeF size);
+
+    [LibraryImport(Lib)]
+    public static partial nint FPDF_LoadPage(nint document, int pageIndex);
+
+    [LibraryImport(Lib)]
+    public static partial void FPDF_ClosePage(nint page);
+
+    [LibraryImport(Lib)]
+    public static partial float FPDF_GetPageWidthF(nint page);
+
+    [LibraryImport(Lib)]
+    public static partial float FPDF_GetPageHeightF(nint page);
+
+    [LibraryImport(Lib)]
+    public static partial void FPDF_RenderPageBitmap(nint bitmap, nint page, int startX, int startY, int sizeX, int sizeY, int rotate, int flags);
+
+    [LibraryImport(Lib)]
+    public static partial int FPDF_PageToDevice(nint page, int startX, int startY, int sizeX, int sizeY, int rotate, double pageX, double pageY, out int deviceX, out int deviceY);
+
+    [LibraryImport(Lib)]
+    public static partial nint FPDFBitmap_CreateEx(int width, int height, int format, nint firstScan, int stride);
+
+    [LibraryImport(Lib)]
+    public static partial int FPDFBitmap_FillRect(nint bitmap, int left, int top, int width, int height, uint color);
+
+    [LibraryImport(Lib)]
+    public static partial void FPDFBitmap_Destroy(nint bitmap);
+
+    [LibraryImport(Lib)]
+    public static partial nint FPDFText_LoadPage(nint page);
+
+    [LibraryImport(Lib)]
+    public static partial void FPDFText_ClosePage(nint textPage);
+
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf16)]
+    public static partial nint FPDFText_FindStart(nint textPage, string findWhat, uint flags, int startIndex);
+
+    [LibraryImport(Lib)]
+    public static partial int FPDFText_FindNext(nint handle);
+
+    [LibraryImport(Lib)]
+    public static partial int FPDFText_GetSchResultIndex(nint handle);
+
+    [LibraryImport(Lib)]
+    public static partial int FPDFText_GetSchCount(nint handle);
+
+    [LibraryImport(Lib)]
+    public static partial void FPDFText_FindClose(nint handle);
+
+    [LibraryImport(Lib)]
+    public static partial int FPDFText_CountRects(nint textPage, int startIndex, int count);
+
+    [LibraryImport(Lib)]
+    public static partial int FPDFText_GetRect(nint textPage, int rectIndex, out double left, out double top, out double right, out double bottom);
+}

@@ -13,6 +13,13 @@ public static class FileAssociation
 {
     private const string AppName = "Preview";
     private const string ImageProgId = "Preview.Image";
+
+    private static readonly (string ProgId, string Description, string[] Extensions)[] s_types =
+    [
+        (ImageProgId, "Preview 이미지", FolderNavigator.Extensions),
+        ("Preview.Pdf", "Preview PDF 문서", FileKinds.PdfExtensions),
+        ("Preview.Text", "Preview 텍스트 문서", FileKinds.TextAssociationExtensions),
+    ];
     private const string CapabilitiesKey = @"Software\Preview\Capabilities";
 
     private static string ExePath => Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "Preview.exe");
@@ -45,37 +52,34 @@ public static class FileAssociation
     public static void Register()
     {
         using var classes = Registry.CurrentUser.CreateSubKey(@"Software\Classes");
+        using var caps = Registry.CurrentUser.CreateSubKey(CapabilitiesKey);
+        caps.SetValue("ApplicationName", AppName);
+        caps.SetValue("ApplicationDescription", "이미지, PDF, 문서를 빠르게 보는 미리보기 앱");
+        using var assoc = caps.CreateSubKey("FileAssociations");
 
-        using (var prog = classes.CreateSubKey(ImageProgId))
-        {
-            prog.SetValue(null, "Preview 이미지");
-            using var icon = prog.CreateSubKey("DefaultIcon");
-            icon.SetValue(null, $"\"{ExePath}\",0");
-            using var cmd = prog.CreateSubKey(@"shell\open\command");
-            cmd.SetValue(null, OpenCommand);
-        }
+        using var app = classes.CreateSubKey(@"Applications\Preview.exe");
+        app.SetValue("FriendlyAppName", AppName);
+        using (var appCmd = app.CreateSubKey(@"shell\open\command")) appCmd.SetValue(null, OpenCommand);
+        using var supported = app.CreateSubKey("SupportedTypes");
 
-        foreach (string ext in FolderNavigator.Extensions)
+        foreach (var (progId, description, extensions) in s_types)
         {
-            using var openWith = classes.CreateSubKey($@"{ext}\OpenWithProgids");
-            openWith.SetValue(ImageProgId, Array.Empty<byte>(), RegistryValueKind.None);
-        }
+            using (var prog = classes.CreateSubKey(progId))
+            {
+                prog.SetValue(null, description);
+                using var icon = prog.CreateSubKey("DefaultIcon");
+                icon.SetValue(null, $"\"{ExePath}\",0");
+                using var cmd = prog.CreateSubKey(@"shell\open\command");
+                cmd.SetValue(null, OpenCommand);
+            }
 
-        using (var app = classes.CreateSubKey(@"Applications\Preview.exe"))
-        {
-            app.SetValue("FriendlyAppName", AppName);
-            using var types = app.CreateSubKey("SupportedTypes");
-            foreach (string ext in FolderNavigator.Extensions) types.SetValue(ext, string.Empty);
-            using var cmd = app.CreateSubKey(@"shell\open\command");
-            cmd.SetValue(null, OpenCommand);
-        }
-
-        using (var caps = Registry.CurrentUser.CreateSubKey(CapabilitiesKey))
-        {
-            caps.SetValue("ApplicationName", AppName);
-            caps.SetValue("ApplicationDescription", "이미지, PDF, 문서를 빠르게 보는 미리보기 앱");
-            using var assoc = caps.CreateSubKey("FileAssociations");
-            foreach (string ext in FolderNavigator.Extensions) assoc.SetValue(ext, ImageProgId);
+            foreach (string ext in extensions)
+            {
+                using var openWith = classes.CreateSubKey($@"{ext}\OpenWithProgids");
+                openWith.SetValue(progId, Array.Empty<byte>(), RegistryValueKind.None);
+                supported.SetValue(ext, string.Empty);
+                assoc.SetValue(ext, progId);
+            }
         }
 
         using (var registered = Registry.CurrentUser.CreateSubKey(@"Software\RegisteredApplications"))

@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Preview.Pdf.PdfView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:models="using:Preview.Models">
+    <Grid x:Name="RootGrid" PreviewKeyDown="Root_PreviewKeyDown">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <CommandBar
+            Grid.Row="0"
+            HorizontalAlignment="Left"
+            Background="Transparent"
+            DefaultLabelPosition="Collapsed"
+            IsDynamicOverflowEnabled="False"
+            OverflowButtonVisibility="Collapsed">
+            <AppBarButton Click="Back_Click" Label="목록으로" ToolTipService.ToolTip="목록으로 (Esc)">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE72B;" />
+                </AppBarButton.Icon>
+            </AppBarButton>
+            <AppBarSeparator />
+            <AppBarButton Click="PrevPage_Click" Label="이전 쪽" ToolTipService.ToolTip="이전 쪽">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE70E;" />
+                </AppBarButton.Icon>
+            </AppBarButton>
+            <AppBarElementContainer VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBox
+                        x:Name="PageBox"
+                        Width="56"
+                        KeyDown="PageBox_KeyDown"
+                        LostFocus="PageBox_LostFocus"
+                        TextAlignment="Center" />
+                    <TextBlock x:Name="PageCountText" VerticalAlignment="Center" />
+                </StackPanel>
+            </AppBarElementContainer>
+            <AppBarButton Click="NextPage_Click" Label="다음 쪽" ToolTipService.ToolTip="다음 쪽">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE70D;" />
+                </AppBarButton.Icon>
+            </AppBarButton>
+            <AppBarSeparator />
+            <AppBarButton Click="ZoomOut_Click" Label="축소" ToolTipService.ToolTip="축소 (Ctrl+-)">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE71F;" />
+                </AppBarButton.Icon>
+            </AppBarButton>
+            <AppBarButton Click="ZoomIn_Click" Label="확대" ToolTipService.ToolTip="확대 (Ctrl++)">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE8A3;" />
+                </AppBarButton.Icon>
+            </AppBarButton>
+            <AppBarButton Click="FitWidth_Click" Label="폭 맞춤" ToolTipService.ToolTip="폭 맞춤 (Ctrl+0)">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE9A6;" />
+                </AppBarButton.Icon>
+            </AppBarButton>
+            <AppBarButton Click="FitPage_Click" Label="쪽 맞춤" ToolTipService.ToolTip="쪽 맞춤 (Ctrl+9)">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE740;" />
+                </AppBarButton.Icon>
+            </AppBarButton>
+            <AppBarSeparator />
+            <AppBarButton Click="Find_Click" Label="찾기" ToolTipService.ToolTip="찾기 (Ctrl+F)">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE721;" />
+                </AppBarButton.Icon>
+            </AppBarButton>
+        </CommandBar>
+
+        <Grid
+            x:Name="SearchBar"
+            Grid.Row="1"
+            Padding="12,0,12,6"
+            ColumnSpacing="6"
+            Visibility="Collapsed">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="320" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBox x:Name="SearchBox" Grid.Column="0" KeyDown="SearchBox_KeyDown" PlaceholderText="PDF에서 찾기" />
+            <Button Grid.Column="1" Click="FindPrev_Click" ToolTipService.ToolTip="이전 (Shift+Enter)">
+                <FontIcon FontSize="12" Glyph="&#xE70E;" />
+            </Button>
+            <Button Grid.Column="2" Click="FindNext_Click" ToolTipService.ToolTip="다음 (Enter)">
+                <FontIcon FontSize="12" Glyph="&#xE70D;" />
+            </Button>
+            <TextBlock x:Name="SearchStatus" Grid.Column="3" Margin="6,0" VerticalAlignment="Center" />
+            <Button Grid.Column="5" Click="CloseSearch_Click" ToolTipService.ToolTip="닫기 (Esc)">
+                <FontIcon FontSize="12" Glyph="&#xE711;" />
+            </Button>
+        </Grid>
+
+        <ScrollViewer
+            x:Name="Scroller"
+            Grid.Row="2"
+            Background="{ThemeResource SolidBackgroundFillColorTertiaryBrush}"
+            HorizontalScrollBarVisibility="Auto"
+            HorizontalScrollMode="Auto"
+            IsTabStop="True"
+            ViewChanged="Scroller_ViewChanged"
+            ZoomMode="Disabled">
+            <ItemsRepeater
+                x:Name="Pages"
+                Margin="24,16"
+                HorizontalAlignment="Center"
+                ElementClearing="Pages_ElementClearing"
+                ElementPrepared="Pages_ElementPrepared">
+                <ItemsRepeater.Layout>
+                    <StackLayout Orientation="Vertical" Spacing="12" />
+                </ItemsRepeater.Layout>
+                <ItemsRepeater.ItemTemplate>
+                    <DataTemplate x:DataType="models:PdfPageItem">
+                        <Border
+                            Width="{x:Bind Width, Mode=OneWay}"
+                            Height="{x:Bind Height, Mode=OneWay}"
+                            HorizontalAlignment="Center"
+                            Background="White"
+                            BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+                            BorderThickness="1">
+                            <Image Source="{x:Bind Image, Mode=OneWay}" Stretch="Fill" />
+                        </Border>
+                    </DataTemplate>
+                </ItemsRepeater.ItemTemplate>
+            </ItemsRepeater>
+        </ScrollViewer>
+
+        <TextBlock
+            x:Name="Message"
+            Grid.Row="2"
+            MaxWidth="480"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+            IsHitTestVisible="False"
+            TextAlignment="Center"
+            TextWrapping="Wrap" />
+
+        <Grid Grid.Row="3" Padding="12,4" ColumnSpacing="20">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Grid.Resources>
+                <Style TargetType="TextBlock">
+                    <Setter Property="FontSize" Value="12" />
+                    <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+                </Style>
+            </Grid.Resources>
+            <TextBlock x:Name="StatusFile" Grid.Column="0" TextTrimming="CharacterEllipsis" />
+            <TextBlock x:Name="StatusZoom" Grid.Column="1" />
+        </Grid>
+    </Grid>
+</UserControl>

@@ -5,6 +5,8 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:browser="using:Preview.Browser"
     xmlns:models="using:Preview.Models"
+    xmlns:pdf="using:Preview.Pdf"
+    xmlns:text="using:Preview.Text"
     xmlns:viewer="using:Preview.Viewer">
 
     <Grid
@@ -16,6 +18,10 @@
         PreviewKeyDown="Root_PreviewKeyDown">
 
         <browser:FileBrowserView x:Name="Browser" Visibility="Collapsed" />
+
+        <pdf:PdfView x:Name="PdfViewer" Visibility="Collapsed" />
+
+        <text:TextView x:Name="TextViewer" Visibility="Collapsed" />
 
         <Grid x:Name="ViewerPanel" Visibility="Collapsed">
         <Grid.RowDefinitions>
