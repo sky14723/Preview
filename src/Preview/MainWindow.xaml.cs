@@ -1,0 +1,407 @@
+using System.Collections.ObjectModel;
+using Microsoft.UI.Input;
+using Microsoft.UI.Windowing;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media.Imaging;
+using Microsoft.Windows.Storage.Pickers;
+using Preview.Models;
+using Preview.Viewer;
+using Windows.ApplicationModel.DataTransfer;
+using Windows.Storage;
+using Windows.Storage.FileProperties;
+using Windows.System;
+using Windows.UI.Core;
+
+namespace Preview;
+
+public sealed partial class MainWindow : Window
+{
+    private const string AppName = "Preview";
+
+    private readonly FolderNavigator _nav = new();
+    private readonly ImageCache _cache = new();
+    private ObservableCollection<ThumbItem> _thumbs = [];
+    private LoadedImage? _current;
+    private int _loadToken;
+    private bool _syncingSelection;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        Title = AppName;
+        AppWindow.Resize(new Windows.Graphics.SizeInt32(1280, 860));
+
+        ThumbList.ItemsSource = _thumbs;
+        Viewer.ZoomChanged += (_, _) => UpdateStatus();
+        Viewer.ShowMessage("이미지 파일이나 폴더를 여기에 끌어다 놓거나\nCtrl+O로 파일을 여세요.");
+        Closed += (_, _) => _cache.Clear();
+    }
+
+    public async Task OpenPathAsync(string path)
+    {
+        try
+        {
+            if (Directory.Exists(path))
+            {
+                _nav.OpenFolder(path);
+            }
+            else if (File.Exists(path))
+            {
+                _nav.OpenFile(path);
+            }
+            else
+            {
+                return;
+            }
+        }
+        catch (Exception ex)
+        {
+            Viewer.ShowMessage($"열 수 없어요.\n{ex.Message}");
+            return;
+        }
+
+        _thumbs = new ObservableCollection<ThumbItem>(_nav.Files.Select(f => new ThumbItem(f)));
+        ThumbList.ItemsSource = _thumbs;
+
+        if (_nav.Current is null)
+        {
+            _current = null;
+            _cache.Clear();
+            Title = AppName;
+            Viewer.ShowMessage("이 폴더에는 볼 수 있는 이미지가 없어요.");
+            UpdateStatus();
+            return;
+        }
+
+        await ShowCurrentAsync();
+    }
+
+    private async Task ShowCurrentAsync()
+    {
+        string? path = _nav.Current;
+        if (path is null) return;
+
+        int token = ++_loadToken;
+        Title = $"{Path.GetFileName(path)} - {AppName}";
+        SyncThumbSelection();
+
+        LoadedImage? image = null;
+        string? error = null;
+        try
+        {
+            image = await _cache.Get(path);
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+        }
+
+        // A newer navigation started while this one was decoding.
+        if (token != _loadToken) return;
+
+        _current = image;
+        if (image is not null)
+        {
+            Viewer.SetImage(image.Bitmap);
+        }
+        else
+        {
+            Viewer.ShowMessage(DescribeError(path, error));
+        }
+
+        UpdateStatus();
+
+        // Pre-decode neighbours, release everything else.
+        var keep = new List<string>(3) { path };
+        foreach (int offset in (ReadOnlySpan<int>)[1, -1])
+        {
+            if (_nav.Peek(offset) is { } neighbour)
+            {
+                keep.Add(neighbour);
+                _ = _cache.Get(neighbour);
+            }
+        }
+
+        _cache.Retain(keep);
+    }
+
+    private static string DescribeError(string path, string? error)
+    {
+        string ext = Path.GetExtension(path).ToLowerInvariant();
+        return ext switch
+        {
+            ".heic" or ".heif" => "HEIC 사진을 보려면 Microsoft Store에서 'HEIF 이미지 확장'을 설치해 주세요.",
+            ".avif" => "AVIF 이미지를 보려면 Microsoft Store에서 'AV1 비디오 확장'을 설치해 주세요.",
+            _ => $"이 파일을 열 수 없어요.\n{Path.GetFileName(path)}\n{error}",
+        };
+    }
+
+    private void Go(int offset) => GoTo(_nav.Index + offset);
+
+    private void GoTo(int index)
+    {
+        if (index == _nav.Index || !_nav.MoveTo(index)) return;
+        _ = ShowCurrentAsync();
+    }
+
+    private void SyncThumbSelection()
+    {
+        int index = _nav.Index;
+        _syncingSelection = true;
+        ThumbList.SelectedIndex = index;
+        _syncingSelection = false;
+        if (index >= 0 && index < _thumbs.Count && ThumbList.Visibility == Visibility.Visible)
+        {
+            ThumbList.ScrollIntoView(_thumbs[index]);
+        }
+    }
+
+    private void UpdateStatus()
+    {
+        if (_nav.Current is not { } path)
+        {
+            StatusFile.Text = StatusDimensions.Text = StatusBytes.Text = StatusIndex.Text = StatusZoom.Text = string.Empty;
+            return;
+        }
+
+        StatusFile.Text = path;
+        StatusIndex.Text = $"{_nav.Index + 1} / {_nav.Files.Count}";
+        if (_current is { } image)
+        {
+            StatusDimensions.Text = $"{image.PixelWidth} × {image.PixelHeight}" + (image.Downscaled ? " (축소 표시)" : string.Empty);
+            StatusBytes.Text = FormatBytes(image.FileSize);
+            StatusZoom.Text = $"{Viewer.Zoom * 100:0}%";
+        }
+        else
+        {
+            StatusDimensions.Text = StatusBytes.Text = StatusZoom.Text = string.Empty;
+        }
+    }
+
+    private static string FormatBytes(long bytes) => bytes switch
+    {
+        < 1024 => $"{bytes} B",
+        < 1024 * 1024 => $"{bytes / 1024.0:0.#} KB",
+        < 1024L * 1024 * 1024 => $"{bytes / (1024.0 * 1024):0.#} MB",
+        _ => $"{bytes / (1024.0 * 1024 * 1024):0.##} GB",
+    };
+
+    // ---- Thumbnails -------------------------------------------------------
+
+    private void ThumbList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_syncingSelection) return;
+        int index = ThumbList.SelectedIndex;
+        if (index >= 0) GoTo(index);
+    }
+
+    private void ThumbList_ContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
+    {
+        if (args.Item is not ThumbItem item) return;
+
+        if (args.InRecycleQueue)
+        {
+            // Scrolled out of view: drop the thumbnail so big folders don't pile up memory.
+            item.Thumbnail = null;
+            return;
+        }
+
+        if (item.Thumbnail is null) _ = LoadThumbnailAsync(item);
+    }
+
+    private static async Task LoadThumbnailAsync(ThumbItem item)
+    {
+        if (item.IsLoading) return;
+        item.IsLoading = true;
+        try
+        {
+            // Explorer's thumbnail cache: fast and doesn't decode the full image.
+            var file = await StorageFile.GetFileFromPathAsync(item.FilePath);
+            using var thumb = await file.GetThumbnailAsync(ThumbnailMode.SingleItem, 96, ThumbnailOptions.ResizeThumbnail);
+            if (thumb is null) return;
+            var bitmap = new BitmapImage();
+            await bitmap.SetSourceAsync(thumb);
+            item.Thumbnail = bitmap;
+        }
+        catch (Exception)
+        {
+            // No thumbnail available (missing codec, file moved, ...). Leave it blank.
+        }
+        finally
+        {
+            item.IsLoading = false;
+        }
+    }
+
+    // ---- Opening files ----------------------------------------------------
+
+    private async Task PickFileAsync()
+    {
+        var picker = new FileOpenPicker(AppWindow.Id)
+        {
+            SuggestedStartLocation = PickerLocationId.PicturesLibrary,
+        };
+        foreach (string ext in FolderNavigator.Extensions) picker.FileTypeFilter.Add(ext);
+
+        var result = await picker.PickSingleFileAsync();
+        if (result is not null) await OpenPathAsync(result.Path);
+    }
+
+    private async Task PickFolderAsync()
+    {
+        var picker = new FolderPicker(AppWindow.Id)
+        {
+            SuggestedStartLocation = PickerLocationId.PicturesLibrary,
+        };
+
+        var result = await picker.PickSingleFolderAsync();
+        if (result is not null) await OpenPathAsync(result.Path);
+    }
+
+    private void Root_DragOver(object sender, DragEventArgs e)
+    {
+        if (e.DataView.Contains(StandardDataFormats.StorageItems))
+        {
+            e.AcceptedOperation = DataPackageOperation.Copy;
+            e.DragUIOverride.Caption = "열기";
+        }
+    }
+
+    private async void Root_Drop(object sender, DragEventArgs e)
+    {
+        if (!e.DataView.Contains(StandardDataFormats.StorageItems)) return;
+
+        string? path = null;
+        var deferral = e.GetDeferral();
+        try
+        {
+            var items = await e.DataView.GetStorageItemsAsync();
+            if (items.Count > 0) path = items[0].Path;
+        }
+        catch (Exception)
+        {
+        }
+        finally
+        {
+            deferral.Complete();
+        }
+
+        if (!string.IsNullOrEmpty(path)) await OpenPathAsync(path);
+    }
+
+    // ---- Keyboard ---------------------------------------------------------
+
+    private void Root_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        bool ctrl = IsDown(VirtualKey.Control);
+        bool shift = IsDown(VirtualKey.Shift);
+
+        switch (e.Key)
+        {
+            case VirtualKey.Right or VirtualKey.PageDown or VirtualKey.Space:
+                Go(1);
+                break;
+            case VirtualKey.Left or VirtualKey.PageUp or VirtualKey.Back:
+                Go(-1);
+                break;
+            case VirtualKey.Home:
+                GoTo(0);
+                break;
+            case VirtualKey.End:
+                GoTo(_nav.Files.Count - 1);
+                break;
+            case VirtualKey.Add or (VirtualKey)187: // numpad + or '=/+' key
+                Viewer.ZoomIn();
+                break;
+            case VirtualKey.Subtract or (VirtualKey)189: // numpad - or '-' key
+                Viewer.ZoomOut();
+                break;
+            case VirtualKey.Number0 or VirtualKey.NumberPad0:
+                Viewer.FitToWindow();
+                break;
+            case VirtualKey.Number1 or VirtualKey.NumberPad1:
+                Viewer.ActualSize();
+                break;
+            case VirtualKey.L when !ctrl:
+                Viewer.Rotate(-1);
+                break;
+            case VirtualKey.R when !ctrl:
+                Viewer.Rotate(1);
+                break;
+            case VirtualKey.T when !ctrl:
+                SetThumbnailsVisible(ThumbList.Visibility != Visibility.Visible);
+                break;
+            case VirtualKey.O when ctrl && shift:
+                _ = PickFolderAsync();
+                break;
+            case VirtualKey.O when ctrl:
+                _ = PickFileAsync();
+                break;
+            case VirtualKey.F11:
+                ToggleFullScreen();
+                break;
+            case VirtualKey.Escape when IsFullScreen:
+                ToggleFullScreen();
+                break;
+            default:
+                return;
+        }
+
+        e.Handled = true;
+    }
+
+    private static bool IsDown(VirtualKey key) =>
+        InputKeyboardSource.GetKeyStateForCurrentThread(key).HasFlag(CoreVirtualKeyStates.Down);
+
+    // ---- View -------------------------------------------------------------
+
+    private bool _thumbsVisible = true;
+
+    private bool IsFullScreen => AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen;
+
+    private void SetThumbnailsVisible(bool visible)
+    {
+        _thumbsVisible = visible;
+        ThumbToggle.IsChecked = visible;
+        ThumbList.Visibility = visible && !IsFullScreen ? Visibility.Visible : Visibility.Collapsed;
+        if (visible) SyncThumbSelection();
+    }
+
+    private void ToggleFullScreen()
+    {
+        bool enter = !IsFullScreen;
+        AppWindow.SetPresenter(enter ? AppWindowPresenterKind.FullScreen : AppWindowPresenterKind.Overlapped);
+        var chrome = enter ? Visibility.Collapsed : Visibility.Visible;
+        Toolbar.Visibility = chrome;
+        StatusBar.Visibility = chrome;
+        ThumbList.Visibility = !enter && _thumbsVisible ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    // ---- Toolbar ----------------------------------------------------------
+
+    private void OpenFile_Click(object sender, RoutedEventArgs e) => _ = PickFileAsync();
+
+    private void OpenFolder_Click(object sender, RoutedEventArgs e) => _ = PickFolderAsync();
+
+    private void Previous_Click(object sender, RoutedEventArgs e) => Go(-1);
+
+    private void Next_Click(object sender, RoutedEventArgs e) => Go(1);
+
+    private void ZoomIn_Click(object sender, RoutedEventArgs e) => Viewer.ZoomIn();
+
+    private void ZoomOut_Click(object sender, RoutedEventArgs e) => Viewer.ZoomOut();
+
+    private void Fit_Click(object sender, RoutedEventArgs e) => Viewer.FitToWindow();
+
+    private void ActualSize_Click(object sender, RoutedEventArgs e) => Viewer.ActualSize();
+
+    private void RotateLeft_Click(object sender, RoutedEventArgs e) => Viewer.Rotate(-1);
+
+    private void RotateRight_Click(object sender, RoutedEventArgs e) => Viewer.Rotate(1);
+
+    private void ThumbToggle_Click(object sender, RoutedEventArgs e) => SetThumbnailsVisible(ThumbToggle.IsChecked == true);
+
+    private void FullScreen_Click(object sender, RoutedEventArgs e) => ToggleFullScreen();
+}

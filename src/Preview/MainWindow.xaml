@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window
+    x:Class="Preview.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:models="using:Preview.Models"
+    xmlns:viewer="using:Preview.Viewer">
+
+    <Grid
+        x:Name="Root"
+        AllowDrop="True"
+        Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"
+        DragOver="Root_DragOver"
+        Drop="Root_Drop"
+        PreviewKeyDown="Root_PreviewKeyDown">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <CommandBar
+            x:Name="Toolbar"
+            Grid.Row="0"
+            HorizontalAlignment="Left"
+            Background="Transparent"
+            DefaultLabelPosition="Collapsed"
+            IsDynamicOverflowEnabled="False"
+            OverflowButtonVisibility="Collapsed">
+            <AppBarButton Click="OpenFile_Click" Label="파일 열기" ToolTipService.ToolTip="파일 열기 (Ctrl+O)">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE8E5;" />
+                </AppBarButton.Icon>
+            </AppBarButton>
+            <AppBarButton Click="OpenFolder_Click" Label="폴더 열기" ToolTipService.ToolTip="폴더 열기 (Ctrl+Shift+O)">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE838;" />
+                </AppBarButton.Icon>
+            </AppBarButton>
+            <AppBarSeparator />
+            <AppBarButton Click="Previous_Click" Label="이전" ToolTipService.ToolTip="이전 (←)">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE76B;" />
+                </AppBarButton.Icon>
+            </AppBarButton>
+            <AppBarButton Click="Next_Click" Label="다음" ToolTipService.ToolTip="다음 (→)">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE76C;" />
+                </AppBarButton.Icon>
+            </AppBarButton>
+            <AppBarSeparator />
+            <AppBarButton Click="ZoomOut_Click" Label="축소" ToolTipService.ToolTip="축소 (-)">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE71F;" />
+                </AppBarButton.Icon>
+            </AppBarButton>
+            <AppBarButton Click="ZoomIn_Click" Label="확대" ToolTipService.ToolTip="확대 (+)">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE8A3;" />
+                </AppBarButton.Icon>
+            </AppBarButton>
+            <AppBarButton Click="Fit_Click" Label="화면에 맞춤" ToolTipService.ToolTip="화면에 맞춤 (0)">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE9A6;" />
+                </AppBarButton.Icon>
+            </AppBarButton>
+            <AppBarButton Click="ActualSize_Click" Label="원본 크기" ToolTipService.ToolTip="원본 크기 (1)">
+                <AppBarButton.Icon>
+                    <FontIcon FontFamily="Segoe UI" FontSize="12" Glyph="1:1" />
+                </AppBarButton.Icon>
+            </AppBarButton>
+            <AppBarSeparator />
+            <AppBarButton Click="RotateLeft_Click" Label="왼쪽으로 회전" ToolTipService.ToolTip="왼쪽으로 회전 (L)">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE7AD;" RenderTransformOrigin="0.5,0.5">
+                        <FontIcon.RenderTransform>
+                            <ScaleTransform ScaleX="-1" />
+                        </FontIcon.RenderTransform>
+                    </FontIcon>
+                </AppBarButton.Icon>
+            </AppBarButton>
+            <AppBarButton Click="RotateRight_Click" Label="오른쪽으로 회전" ToolTipService.ToolTip="오른쪽으로 회전 (R)">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE7AD;" />
+                </AppBarButton.Icon>
+            </AppBarButton>
+            <AppBarSeparator />
+            <AppBarToggleButton
+                x:Name="ThumbToggle"
+                Click="ThumbToggle_Click"
+                IsChecked="True"
+                Label="썸네일"
+                ToolTipService.ToolTip="썸네일 보기 (T)">
+                <AppBarToggleButton.Icon>
+                    <FontIcon Glyph="&#xE8B9;" />
+                </AppBarToggleButton.Icon>
+            </AppBarToggleButton>
+            <AppBarButton Click="FullScreen_Click" Label="전체 화면" ToolTipService.ToolTip="전체 화면 (F11)">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE740;" />
+                </AppBarButton.Icon>
+            </AppBarButton>
+        </CommandBar>
+
+        <viewer:ImageView x:Name="Viewer" Grid.Row="1" />
+
+        <ListView
+            x:Name="ThumbList"
+            Grid.Row="2"
+            Height="100"
+            ContainerContentChanging="ThumbList_ContainerContentChanging"
+            ScrollViewer.HorizontalScrollBarVisibility="Auto"
+            ScrollViewer.HorizontalScrollMode="Enabled"
+            ScrollViewer.VerticalScrollBarVisibility="Disabled"
+            ScrollViewer.VerticalScrollMode="Disabled"
+            SelectionChanged="ThumbList_SelectionChanged"
+            SelectionMode="Single">
+            <ListView.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <ItemsStackPanel Orientation="Horizontal" />
+                </ItemsPanelTemplate>
+            </ListView.ItemsPanel>
+            <ListView.ItemContainerStyle>
+                <Style TargetType="ListViewItem">
+                    <Setter Property="Padding" Value="4" />
+                    <Setter Property="MinWidth" Value="0" />
+                    <Setter Property="Margin" Value="2,0" />
+                </Style>
+            </ListView.ItemContainerStyle>
+            <ListView.ItemTemplate>
+                <DataTemplate x:DataType="models:ThumbItem">
+                    <Grid Width="96" Height="76" ToolTipService.ToolTip="{x:Bind Name}">
+                        <Image Source="{x:Bind Thumbnail, Mode=OneWay}" Stretch="Uniform" />
+                    </Grid>
+                </DataTemplate>
+            </ListView.ItemTemplate>
+        </ListView>
+
+        <Grid
+            x:Name="StatusBar"
+            Grid.Row="3"
+            Padding="12,4"
+            ColumnSpacing="20">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Grid.Resources>
+                <Style TargetType="TextBlock">
+                    <Setter Property="FontSize" Value="12" />
+                    <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+                </Style>
+            </Grid.Resources>
+            <TextBlock x:Name="StatusFile" Grid.Column="0" TextTrimming="CharacterEllipsis" />
+            <TextBlock x:Name="StatusDimensions" Grid.Column="1" />
+            <TextBlock x:Name="StatusBytes" Grid.Column="2" />
+            <TextBlock x:Name="StatusIndex" Grid.Column="3" />
+            <TextBlock x:Name="StatusZoom" Grid.Column="4" MinWidth="48" TextAlignment="Right" />
+        </Grid>
+    </Grid>
+</Window>

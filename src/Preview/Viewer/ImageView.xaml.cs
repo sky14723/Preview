@@ -1,0 +1,215 @@
+using System.Numerics;
+using Microsoft.Graphics.Canvas;
+using Microsoft.Graphics.Canvas.UI.Xaml;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Windows.Foundation;
+
+namespace Preview.Viewer;
+
+/// <summary>
+/// GPU image surface (Win2D). Zoom, pan and view rotation are applied as a transform,
+/// so the decoded bitmap is never copied or re-decoded while you interact with it.
+/// </summary>
+public sealed partial class ImageView : UserControl
+{
+    private const double MinZoom = 0.01;
+    private const double MaxZoom = 32;
+    private const double ZoomStep = 1.25;
+
+    private CanvasBitmap? _bitmap;
+    private int _rotation;        // quarter turns, clockwise
+    private double _zoom = 1;     // 1.0 = one image pixel per screen pixel
+    private bool _fit = true;
+    private Vector2 _pan;         // offset from the centre, in DIPs
+    private bool _dragging;
+    private Point _dragStart;
+    private Vector2 _panStart;
+
+    public ImageView()
+    {
+        InitializeComponent();
+        Unloaded += (_, _) => Surface.RemoveFromVisualTree();
+    }
+
+    public event EventHandler? ZoomChanged;
+
+    public double Zoom => _bitmap is null ? 0 : _zoom;
+
+    public bool IsFitToWindow => _fit;
+
+    public void SetImage(CanvasBitmap bitmap)
+    {
+        _bitmap = bitmap;
+        _rotation = 0;
+        _pan = Vector2.Zero;
+        _fit = true;
+        Message.Text = string.Empty;
+        UpdateFit();
+        Surface.Invalidate();
+        ZoomChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void ShowMessage(string text)
+    {
+        _bitmap = null;
+        Message.Text = text;
+        Surface.Invalidate();
+        ZoomChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void FitToWindow()
+    {
+        _fit = true;
+        UpdateFit();
+        Surface.Invalidate();
+        ZoomChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void ActualSize() => ZoomAt(1.0, ViewCenter);
+
+    public void ZoomIn() => ZoomAt(_zoom * ZoomStep, ViewCenter);
+
+    public void ZoomOut() => ZoomAt(_zoom / ZoomStep, ViewCenter);
+
+    public void Rotate(int quarterTurns)
+    {
+        if (_bitmap is null) return;
+        _rotation = (((_rotation + quarterTurns) % 4) + 4) % 4;
+        if (_fit) UpdateFit(); else ClampPan();
+        Surface.Invalidate();
+        ZoomChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private float RasterScale => Surface.Dpi / 96f;
+
+    private Point ViewCenter => new(Surface.ActualWidth / 2, Surface.ActualHeight / 2);
+
+    private (double Width, double Height) RotatedSize
+    {
+        get
+        {
+            if (_bitmap is null) return (0, 0);
+            var size = _bitmap.SizeInPixels;
+            return _rotation % 2 == 0 ? (size.Width, size.Height) : (size.Height, size.Width);
+        }
+    }
+
+    private void UpdateFit()
+    {
+        if (_bitmap is null) return;
+        var (w, h) = RotatedSize;
+        double viewW = Surface.ActualWidth * RasterScale;
+        double viewH = Surface.ActualHeight * RasterScale;
+        if (viewW <= 0 || viewH <= 0 || w <= 0 || h <= 0) return;
+
+        // Shrink large images to fit, but never enlarge small ones.
+        _zoom = Math.Min(1.0, Math.Min(viewW / w, viewH / h));
+        _pan = Vector2.Zero;
+    }
+
+    private void ZoomAt(double newZoom, Point anchor)
+    {
+        if (_bitmap is null) return;
+        newZoom = Math.Clamp(newZoom, MinZoom, MaxZoom);
+
+        // Keep the image point under the anchor where it is.
+        var viewCenter = new Vector2((float)(Surface.ActualWidth / 2), (float)(Surface.ActualHeight / 2));
+        var imageCenter = viewCenter + _pan;
+        var p = new Vector2((float)anchor.X, (float)anchor.Y);
+        float ratio = (float)(newZoom / _zoom);
+        _pan = p - ((p - imageCenter) * ratio) - viewCenter;
+
+        _zoom = newZoom;
+        _fit = false;
+        ClampPan();
+        Surface.Invalidate();
+        ZoomChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void ClampPan()
+    {
+        if (_bitmap is null) return;
+        var (w, h) = RotatedSize;
+        float scale = (float)(_zoom / RasterScale);
+        float maxX = Math.Max(0, (((float)w * scale) - (float)Surface.ActualWidth) / 2);
+        float maxY = Math.Max(0, (((float)h * scale) - (float)Surface.ActualHeight) / 2);
+        _pan = new Vector2(Math.Clamp(_pan.X, -maxX, maxX), Math.Clamp(_pan.Y, -maxY, maxY));
+    }
+
+    private void Surface_Draw(CanvasControl sender, CanvasDrawEventArgs args)
+    {
+        if (_bitmap is null) return;
+
+        float scale = (float)(_zoom / RasterScale);
+        var size = _bitmap.SizeInPixels;
+        var transform =
+            Matrix3x2.CreateTranslation(-size.Width / 2f, -size.Height / 2f) *
+            Matrix3x2.CreateRotation(_rotation * MathF.PI / 2) *
+            Matrix3x2.CreateScale(scale) *
+            Matrix3x2.CreateTranslation((float)(sender.ActualWidth / 2) + _pan.X, (float)(sender.ActualHeight / 2) + _pan.Y);
+
+        var interpolation = _zoom < 1
+            ? CanvasImageInterpolation.HighQualityCubic
+            : _zoom >= 4 ? CanvasImageInterpolation.NearestNeighbor : CanvasImageInterpolation.Linear;
+
+        var ds = args.DrawingSession;
+        ds.Transform = transform;
+        // Bitmaps are created at 96 DPI, so one DIP in bitmap space equals one image pixel.
+        ds.DrawImage(_bitmap, 0, 0, new Rect(0, 0, size.Width, size.Height), 1f, interpolation);
+    }
+
+    private void Surface_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (_fit) UpdateFit(); else ClampPan();
+        ZoomChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void Surface_PointerPressed(object sender, PointerRoutedEventArgs e)
+    {
+        var point = e.GetCurrentPoint(Surface);
+        if (!point.Properties.IsLeftButtonPressed || _bitmap is null) return;
+        _dragging = true;
+        _dragStart = point.Position;
+        _panStart = _pan;
+        Surface.CapturePointer(e.Pointer);
+        e.Handled = true;
+    }
+
+    private void Surface_PointerMoved(object sender, PointerRoutedEventArgs e)
+    {
+        if (!_dragging) return;
+        var p = e.GetCurrentPoint(Surface).Position;
+        _pan = _panStart + new Vector2((float)(p.X - _dragStart.X), (float)(p.Y - _dragStart.Y));
+        ClampPan();
+        Surface.Invalidate();
+        e.Handled = true;
+    }
+
+    private void Surface_PointerReleased(object sender, PointerRoutedEventArgs e)
+    {
+        if (!_dragging) return;
+        _dragging = false;
+        Surface.ReleasePointerCapture(e.Pointer);
+        e.Handled = true;
+    }
+
+    private void Surface_PointerCaptureLost(object sender, PointerRoutedEventArgs e) => _dragging = false;
+
+    private void Surface_PointerWheelChanged(object sender, PointerRoutedEventArgs e)
+    {
+        var point = e.GetCurrentPoint(Surface);
+        int delta = point.Properties.MouseWheelDelta;
+        if (delta == 0 || _bitmap is null) return;
+        ZoomAt(_zoom * Math.Pow(ZoomStep, delta / 120.0), point.Position);
+        e.Handled = true;
+    }
+
+    private void Surface_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
+    {
+        if (_bitmap is null) return;
+        if (_fit) ZoomAt(1.0, e.GetPosition(Surface)); else FitToWindow();
+        e.Handled = true;
+    }
+}

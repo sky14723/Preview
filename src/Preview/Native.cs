@@ -1,0 +1,23 @@
+using System.Runtime.InteropServices;
+
+namespace Preview;
+
+internal static partial class Native
+{
+    /// <summary>Explorer-style "natural" ordering (img2 before img10).</summary>
+    [LibraryImport("shlwapi.dll", StringMarshalling = StringMarshalling.Utf16)]
+    internal static partial int StrCmpLogicalW(string psz1, string psz2);
+}
+
+internal sealed class NaturalFileNameComparer : IComparer<string>
+{
+    public static readonly NaturalFileNameComparer Instance = new();
+
+    public int Compare(string? x, string? y)
+    {
+        if (ReferenceEquals(x, y)) return 0;
+        if (x is null) return -1;
+        if (y is null) return 1;
+        return Native.StrCmpLogicalW(Path.GetFileName(x), Path.GetFileName(y));
+    }
+}

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Preview.Viewer.ImageView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:canvas="using:Microsoft.Graphics.Canvas.UI.Xaml">
+    <Grid Background="{ThemeResource SolidBackgroundFillColorTertiaryBrush}">
+        <canvas:CanvasControl
+            x:Name="Surface"
+            UseSharedDevice="True"
+            Draw="Surface_Draw"
+            PointerPressed="Surface_PointerPressed"
+            PointerMoved="Surface_PointerMoved"
+            PointerReleased="Surface_PointerReleased"
+            PointerCaptureLost="Surface_PointerCaptureLost"
+            PointerWheelChanged="Surface_PointerWheelChanged"
+            DoubleTapped="Surface_DoubleTapped"
+            SizeChanged="Surface_SizeChanged" />
+        <TextBlock
+            x:Name="Message"
+            MaxWidth="480"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+            IsHitTestVisible="False"
+            TextAlignment="Center"
+            TextWrapping="Wrap" />
+    </Grid>
+</UserControl>
