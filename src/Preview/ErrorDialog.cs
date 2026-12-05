@@ -160,7 +160,7 @@ internal static unsafe partial class ErrorDialog
         }
     }
 
-    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
+    [UnmanagedCallersOnly]
     private static int Callback(nint hwnd, uint notification, nint wParam, nint lParam, nint refData)
     {
         try
