@@ -15,7 +15,7 @@ public static class Program
         if (args.Length > 0 && args[0] == Watchdog.Argument) return Watchdog.Run();
 
         WinRT.ComWrappersSupport.InitializeComWrappers();
-        Application.Start(_ =>
+        Application.Start(p =>
         {
             var context = new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread());
             SynchronizationContext.SetSynchronizationContext(context);
