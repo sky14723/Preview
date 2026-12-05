@@ -407,13 +407,8 @@
                     ItemInvoked="FolderTree_ItemInvoked"
                     SelectionMode="Single">
                     <TreeView.ItemTemplate>
-                        <DataTemplate x:DataType="models:FolderNode">
-                            <TreeViewItem HasUnrealizedChildren="{x:Bind HasUnrealizedChildren, Mode=OneWay}" ItemsSource="{x:Bind Children}">
-                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <FontIcon FontSize="14" Glyph="{x:Bind Glyph}" />
-                                    <TextBlock Text="{x:Bind Name}" TextTrimming="CharacterEllipsis" />
-                                </StackPanel>
-                            </TreeViewItem>
+                        <DataTemplate>
+                            <local:FolderTreeItem />
                         </DataTemplate>
                     </TreeView.ItemTemplate>
                 </TreeView>

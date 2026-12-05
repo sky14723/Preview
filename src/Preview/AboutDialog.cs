@@ -8,7 +8,7 @@ namespace Preview;
 /// <summary>F1: program information plus the licenses of the open-source components shipped with the app.</summary>
 public static class AboutDialog
 {
-    private const string RepoUrl = "https://github.com/z3ro2201/Preview";
+    private const string RepoUrl = "https://github.com/sky14723/Preview";
 
     private sealed record Component(string Name, string Version, string License, string Url, string File, string? Note = null);
 
@@ -22,6 +22,7 @@ public static class AboutDialog
         new("Markdig", "1.6.0", "BSD 2-Clause", "https://github.com/xoofx/markdig", "Licenses\\Markdig.txt"),
         new("PDFium", "160.0.8193", "BSD 3-Clause", "https://pdfium.googlesource.com/pdfium/", "Licenses\\PDFium.txt"),
         new("7-Zip (7za.exe)", "", "GNU LGPL", "https://www.7-zip.org/", "7-Zip-License.txt"),
+        new("FFmpeg", Media.Ffmpeg.PinnedVersion, "GNU LGPL 3.0", "https://ffmpeg.org/", "Licenses\\FFmpeg.txt"),
     ];
 
     private static bool s_open;
@@ -63,7 +64,7 @@ public static class AboutDialog
         var titles = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 2 };
         titles.Children.Add(new TextBlock { Text = AppInfo.DisplayName, FontSize = 22, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
         titles.Children.Add(new TextBlock { Text = $"버전 {Update.UpdateService.CurrentText} ({System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant()})", Opacity = 0.75 });
-        titles.Children.Add(new TextBlock { Text = $"© {DateTime.Now.Year} z3ro2201", Opacity = 0.75, FontSize = 12 });
+        titles.Children.Add(new TextBlock { Text = $"© {DateTime.Now.Year} sky14723", Opacity = 0.75, FontSize = 12 });
         header.Children.Add(titles);
         panel.Children.Add(header);
 
@@ -119,7 +120,7 @@ public static class AboutDialog
 
         panel.Children.Add(new TextBlock
         {
-            Text = "동영상·음악 변환에 쓰는 FFmpeg는 함께 배포하지 않아요. PC에 설치된 FFmpeg가 있을 때만 그것을 불러서 써요.",
+            Text = "FFmpeg는 설치 파일에 들어 있지 않아요. Windows가 직접 못 트는 동영상·음악을 처음 열 때 LGPL 빌드(BtbN/FFmpeg-Builds)를 %LOCALAPPDATA%\\Preview\\ffmpeg에 한 번 내려받아 따로 실행해요. PC에 FFmpeg가 이미 있으면 그것을 써요. 소스: " + Media.Ffmpeg.SourceUrl,
             TextWrapping = TextWrapping.Wrap,
             Opacity = 0.7,
             FontSize = 12,

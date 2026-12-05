@@ -1,27 +1,50 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
 
 namespace Preview.Media;
 
 /// <summary>
-/// Uses an ffmpeg the user installed (we don't ship it) to turn files Windows can't play
-/// into an H.264/AAC MP4 that Media Foundation can. Results are cached per file.
+/// Turns files Windows can't play into an H.264/AAC MP4 that Media Foundation can. Uses an ffmpeg
+/// already on the PC, or downloads a pinned LGPL build into %LOCALAPPDATA%\Preview\ffmpeg the first
+/// time one is needed (it isn't in the installer). Results are cached per file.
 /// </summary>
 public static class Ffmpeg
 {
-    public const string WingetId = "Gyan.FFmpeg";
+    // BtbN/FFmpeg-Builds month-end autobuilds are kept long term. Shared LGPL build (ffmpeg.exe + DLLs).
+    // To update: pick a newer month-end release, change the tag/file names and both SHA-256 values.
+    public const string PinnedVersion = "n9.1-7-gb19b76de55";
+    private const string ReleaseBase = "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45/";
+
+    private static readonly (string File, string Sha256) X64 =
+        ("ffmpeg-n9.1-7-gb19b76de55-win64-lgpl-shared-9.1.zip", "6a8af335105d39a89a4314b03d913e5e2d37a54301ba3c88e9d4a02b04fdced7");
+
+    private static readonly (string File, string Sha256) Arm64 =
+        ("ffmpeg-n9.1-7-gb19b76de55-winarm64-lgpl-shared-9.1.zip", "91171f33f07b04caa67289f8b84f95f67f33ced6a508def30188d635eb081a8e");
+
+    public const string SourceUrl = "https://github.com/BtbN/FFmpeg-Builds/releases/tag/autobuild-2026-11-30-12-45";
+
+    private static readonly string LocalDir = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Preview", "ffmpeg");
 
     private static readonly string CacheDir = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Preview", "media-cache");
 
     private const long CacheLimitBytes = 4L * 1024 * 1024 * 1024;
 
-    /// <summary>Finds ffmpeg.exe: PATH (including changes made after we started), winget, scoop, choco, C:\ffmpeg.</summary>
+    private static readonly SemaphoreSlim s_download = new(1, 1);
+
+    /// <summary>
+    /// Finds ffmpeg.exe: next to the app, the copy we downloaded, PATH (including changes made after
+    /// we started), winget, scoop, choco, C:\ffmpeg.
+    /// </summary>
     public static string? Find()
     {
-        var dirs = new List<string>();
+        var dirs = new List<string> { AppContext.BaseDirectory };
+        if (File.Exists(Path.Combine(LocalDir, "version.txt"))) dirs.Add(LocalDir);
+
         foreach (var scope in new[] { EnvironmentVariableTarget.Process, EnvironmentVariableTarget.User, EnvironmentVariableTarget.Machine })
         {
             string? path = null;
@@ -71,42 +94,101 @@ public static class Ffmpeg
         return null;
     }
 
-    public static bool IsWingetAvailable()
+    /// <summary>Returns an ffmpeg.exe, downloading the pinned LGPL build first if there is none.</summary>
+    public static async Task<string> EnsureAsync(IProgress<double>? progress, CancellationToken token)
     {
-        string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        return File.Exists(Path.Combine(local, "Microsoft", "WindowsApps", "winget.exe"));
-    }
+        if (Find() is { } found) return found;
 
-    /// <summary>Installs ffmpeg for the current user with winget. Returns winget's exit code.</summary>
-    public static async Task<int> InstallWithWingetAsync(CancellationToken token)
-    {
-        var psi = new ProcessStartInfo("winget.exe")
-        {
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-        };
-        foreach (var a in new[] { "install", "--id", WingetId, "-e", "--scope", "user", "--silent", "--accept-source-agreements", "--accept-package-agreements", "--disable-interactivity" })
-        {
-            psi.ArgumentList.Add(a);
-        }
-
-        using var p = Process.Start(psi) ?? throw new InvalidOperationException("winget을 실행할 수 없어요.");
-        var stdout = p.StandardOutput.ReadToEndAsync(token);
-        var stderr = p.StandardError.ReadToEndAsync(token);
+        await s_download.WaitAsync(token);
         try
         {
-            await p.WaitForExitAsync(token);
+            if (Find() is { } again) return again;
+            await DownloadAsync(progress, token);
+            return Find() ?? throw new InvalidOperationException("ffmpeg를 내려받았지만 찾을 수 없어요.");
         }
-        catch (OperationCanceledException)
+        finally
         {
-            TryKill(p);
-            throw;
+            s_download.Release();
         }
+    }
 
-        Diagnostics.Write($"winget install ffmpeg exit {p.ExitCode}: {await stdout}\n{await stderr}");
-        return p.ExitCode;
+    private static async Task DownloadAsync(IProgress<double>? progress, CancellationToken token)
+    {
+        var (file, sha256) = System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture == System.Runtime.InteropServices.Architecture.Arm64 ? Arm64 : X64;
+        string parent = Path.GetDirectoryName(LocalDir)!;
+        Directory.CreateDirectory(parent);
+        string zipPath = Path.Combine(parent, "ffmpeg-download.zip");
+        string staging = Path.Combine(parent, "ffmpeg-new-" + Guid.NewGuid().ToString("N")[..8]);
+
+        try
+        {
+            using (var client = new HttpClient { Timeout = Timeout.InfiniteTimeSpan })
+            {
+                client.DefaultRequestHeaders.UserAgent.ParseAdd("Preview");
+                using var response = await client.GetAsync(ReleaseBase + file, HttpCompletionOption.ResponseHeadersRead, token);
+                response.EnsureSuccessStatusCode();
+                long? total = response.Content.Headers.ContentLength;
+
+                await using var source = await response.Content.ReadAsStreamAsync(token);
+                await using var target = new FileStream(zipPath, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16, useAsync: true);
+                using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+                var buffer = new byte[1 << 16];
+                long done = 0;
+                int read;
+                while ((read = await source.ReadAsync(buffer, token)) > 0)
+                {
+                    hash.AppendData(buffer, 0, read);
+                    await target.WriteAsync(buffer.AsMemory(0, read), token);
+                    done += read;
+                    if (total > 0) progress?.Report((double)done / total.Value);
+                }
+
+                string actual = Convert.ToHexString(hash.GetHashAndReset());
+                if (!actual.Equals(sha256, StringComparison.OrdinalIgnoreCase))
+                {
+                    Diagnostics.Write($"ffmpeg download hash mismatch: {actual} (expected {sha256})");
+                    throw new InvalidOperationException("내려받은 ffmpeg 파일이 올바르지 않아요 (SHA-256 불일치).");
+                }
+            }
+
+            // Keep only bin\*.exe/*.dll and the license; the zip also has headers and import libraries.
+            Directory.CreateDirectory(staging);
+            using (var zip = ZipFile.OpenRead(zipPath))
+            {
+                foreach (var entry in zip.Entries)
+                {
+                    token.ThrowIfCancellationRequested();
+                    string name = entry.FullName.Replace('\\', '/');
+                    bool keep = (name.Contains("/bin/", StringComparison.OrdinalIgnoreCase)
+                                 && (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)))
+                                || name.EndsWith("/LICENSE.txt", StringComparison.OrdinalIgnoreCase);
+                    if (!keep || string.IsNullOrEmpty(entry.Name)) continue;
+                    entry.ExtractToFile(Path.Combine(staging, entry.Name), overwrite: true);
+                }
+            }
+
+            if (!File.Exists(Path.Combine(staging, "ffmpeg.exe")))
+                throw new InvalidOperationException("내려받은 파일에 ffmpeg.exe가 없어요.");
+            await File.WriteAllTextAsync(Path.Combine(staging, "version.txt"), $"{PinnedVersion}\n{file}\n", token);
+
+            if (Directory.Exists(LocalDir)) Directory.Delete(LocalDir, recursive: true);
+            Directory.Move(staging, LocalDir);
+            Diagnostics.Write($"ffmpeg {PinnedVersion} installed to {LocalDir}");
+        }
+        finally
+        {
+            TryDelete(zipPath);
+            try
+            {
+                if (Directory.Exists(staging)) Directory.Delete(staging, recursive: true);
+            }
+            catch (IOException)
+            {
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
+        }
     }
 
     /// <summary>
@@ -139,7 +221,8 @@ public static class Ffmpeg
         }
         else
         {
-            args.AddRange(["-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p"]);
+            // h264_mf is Windows' own H.264 encoder (Media Foundation); LGPL builds have no libx264.
+            args.AddRange(["-c:v", "h264_mf", "-pix_fmt", "nv12", "-b:v", VideoBitrate(probe.Width, probe.Height)]);
         }
 
         if (probe.AudioCodec is "aac" or "mp3") args.AddRange(["-c:a", "copy"]);
@@ -201,7 +284,19 @@ public static class Ffmpeg
         return output;
     }
 
-    private sealed record Probe(string? VideoCodec, string? PixelFormat, string? AudioCodec, double Duration);
+    private sealed record Probe(string? VideoCodec, string? PixelFormat, string? AudioCodec, double Duration, int Width, int Height);
+
+    /// <summary>Bit rate for h264_mf (it has no CRF), scaled with the picture size.</summary>
+    private static string VideoBitrate(int width, int height)
+    {
+        long pixels = (long)width * height;
+        if (pixels <= 0) return "6M";
+        if (pixels <= 640 * 480) return "2M";
+        if (pixels <= 1280 * 720) return "4M";
+        if (pixels <= 1920 * 1080) return "8M";
+        if (pixels <= 2560 * 1440) return "14M";
+        return "25M";
+    }
 
     /// <summary>Reads codecs and duration from ffmpeg's own banner (ffprobe isn't always there).</summary>
     private static async Task<Probe> ProbeAsync(string ffmpeg, string input, CancellationToken token)
@@ -220,6 +315,7 @@ public static class Ffmpeg
 
         string? video = null, pix = null, audio = null;
         double duration = 0;
+        int width = 0, height = 0;
         foreach (var raw in text.Split('\n'))
         {
             string line = raw.Trim();
@@ -234,7 +330,15 @@ public static class Ffmpeg
                 video = rest.Split([' ', ','], StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
                 var parts = rest.Split(", ");
                 if (parts.Length > 1) pix = parts[1].Split(['(', ' '], StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
-                if (line.Contains("(attached pic)", StringComparison.Ordinal)) video = null; // album art
+                if (line.Contains("(attached pic)", StringComparison.Ordinal))
+                {
+                    video = null; // album art
+                }
+                else if (System.Text.RegularExpressions.Regex.Match(rest, @"\b(\d{2,5})x(\d{2,5})\b") is { Success: true } size)
+                {
+                    width = int.Parse(size.Groups[1].Value, CultureInfo.InvariantCulture);
+                    height = int.Parse(size.Groups[2].Value, CultureInfo.InvariantCulture);
+                }
             }
             else if (audio is null && line.Contains(": Audio: ", StringComparison.Ordinal))
             {
@@ -243,7 +347,7 @@ public static class Ffmpeg
             }
         }
 
-        return new Probe(video, pix, audio, duration);
+        return new Probe(video, pix, audio, duration, width, height);
     }
 
     private static string LastLine(string text)

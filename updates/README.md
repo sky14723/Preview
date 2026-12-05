@@ -8,8 +8,8 @@ Preview는 실행할 때 이 폴더의 `latest.json`을 읽어서 새 버전이 
   "published": "2026-12-05T00:00:00Z",
   "notes": "바뀐 내용",
   "files": {
-    "win-x64":   { "url": "https://github.com/z3ro2201/Preview/releases/download/v1.0.1/Preview-1.0.1-win-x64.zip",   "sha256": "...", "size": 0 },
-    "win-arm64": { "url": "https://github.com/z3ro2201/Preview/releases/download/v1.0.1/Preview-1.0.1-win-arm64.zip", "sha256": "...", "size": 0 }
+    "win-x64":   { "url": "https://github.com/sky14723/Preview/releases/download/v1.0.1/Preview-1.0.1-win-x64.zip",   "sha256": "...", "size": 0 },
+    "win-arm64": { "url": "https://github.com/sky14723/Preview/releases/download/v1.0.1/Preview-1.0.1-win-arm64.zip", "sha256": "...", "size": 0 }
   }
 }
 ```

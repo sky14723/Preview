@@ -42,10 +42,16 @@ public sealed partial class MainWindow : Window
         // Modern window: content under the title bar, Mica behind it (Windows 11), the user's light/dark choice.
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
+        AppTitleBar.Loaded += (_, _) => UpdateTitleBarInsets();
+        AppTitleBar.SizeChanged += (_, _) => UpdateTitleBarInsets();
+        AppWindow.Changed += (_, args) =>
+        {
+            if (args.DidSizeChange || args.DidPresenterChange) UpdateTitleBarInsets();
+        };
         try
         {
             string png = Path.Combine(AppContext.BaseDirectory, "Assets", "Preview.png");
-            if (File.Exists(png)) AppTitleBar.IconSource = new ImageIconSource { ImageSource = new BitmapImage(new Uri(png)) };
+            if (File.Exists(png)) TitleIcon.Source = new BitmapImage(new Uri(png));
         }
         catch
         {
@@ -148,12 +154,30 @@ public sealed partial class MainWindow : Window
         };
     }
 
+    private bool IsAnyPanelVisible => ((UIElement[])[Browser, ViewerPanel, PdfViewer, TextViewer, DocViewer, SlideViewer, MediaViewer, ArchiveViewer, Editor]).Any(p => p.Visibility == Visibility.Visible);
+
     private bool IsViewerVisible => ViewerPanel.Visibility == Visibility.Visible;
 
     private void SetWindowTitle(string title)
     {
         Title = title;
-        AppTitleBar.Title = title;
+        TitleText.Text = title;
+    }
+
+    /// <summary>Keeps the title clear of the system caption buttons (minimize, maximize, close).</summary>
+    private void UpdateTitleBarInsets()
+    {
+        try
+        {
+            double scale = AppTitleBar.XamlRoot?.RasterizationScale ?? 1;
+            if (scale <= 0) scale = 1;
+            var bar = AppWindow.TitleBar;
+            TitleLeftInset.Width = new GridLength(Math.Max(0, bar.LeftInset / scale));
+            TitleRightInset.Width = new GridLength(Math.Max(140, bar.RightInset / scale + 8));
+        }
+        catch
+        {
+        }
     }
 
     // ---- Photo viewer chrome: shows on mouse move, fades out after a moment ----------
@@ -457,6 +481,10 @@ public sealed partial class MainWindow : Window
                 ShowPanel(ArchiveViewer);
                 SetWindowTitle($"{Path.GetFileName(path)} - {AppName}");
                 await ArchiveViewer.OpenAsync(path);
+                return;
+            case FileKind.Media when Music.MusicPlayerWindow.IsAudio(path):
+                if (!Music.MusicPipe.TrySend(path)) Music.MusicPlayerWindow.Open(path);
+                if (_viewerWindow && !IsAnyPanelVisible) Close();
                 return;
             case FileKind.Media:
                 ShowPanel(MediaViewer);
