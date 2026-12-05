@@ -146,6 +146,13 @@ public sealed partial class DocumentView : UserControl
             handler.SetWindow(_hostHwnd, ref rect);
             handler.DoPreview();
             _handler = handler;
+
+            // Some handlers (e.g. Hancom) lay out only after a later SetRect; nudge them once more.
+            DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, async () =>
+            {
+                await Task.Delay(250);
+                UpdateHostBounds();
+            });
             return true;
         }
         catch (Exception)
@@ -156,19 +163,25 @@ public sealed partial class DocumentView : UserControl
         }
     }
 
+    /// <summary>Same preference order as Explorer: stream, then shell item, then file path.</summary>
     private static bool Initialize(object handler, string path)
     {
         const uint mode = ShellNative.STGM_READ | ShellNative.STGM_SHARE_DENY_NONE;
 
-        if (handler is IInitializeWithFile withFile)
+        if (handler is IInitializeWithStream withStream &&
+            ShellNative.SHCreateStreamOnFileEx(path, mode, 0, 0, 0, out nint stream) >= 0)
         {
             try
             {
-                withFile.Initialize(path, mode);
+                withStream.Initialize(stream, mode);
                 return true;
             }
             catch (Exception)
             {
+            }
+            finally
+            {
+                Marshal.Release(stream);
             }
         }
 
@@ -189,20 +202,15 @@ public sealed partial class DocumentView : UserControl
             }
         }
 
-        if (handler is IInitializeWithStream withStream &&
-            ShellNative.SHCreateStreamOnFileEx(path, mode, 0, 0, 0, out nint stream) >= 0)
+        if (handler is IInitializeWithFile withFile)
         {
             try
             {
-                withStream.Initialize(stream, mode);
+                withFile.Initialize(path, mode);
                 return true;
             }
             catch (Exception)
             {
-            }
-            finally
-            {
-                Marshal.Release(stream);
             }
         }
 
