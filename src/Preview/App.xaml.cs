@@ -14,13 +14,22 @@ public partial class App : Application
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
         _window = new MainWindow();
-        _window.Activate();
 
-        // "Preview.exe <file or folder>" opens it directly (used later for file associations).
+        // "Preview.exe <file>" is how Windows starts us for a file association:
+        // go straight to the viewer. Otherwise start in the explorer-style browser.
         var commandLine = Environment.GetCommandLineArgs();
         if (commandLine.Length > 1)
         {
             _ = _window.OpenPathAsync(commandLine[1]);
         }
+        else
+        {
+            _window.ShowBrowser();
+        }
+
+        _window.Activate();
+
+        // Keep "Open with" pointing at this copy if the app folder was moved.
+        _ = Task.Run(Shell.FileAssociation.RefreshIfRegistered);
     }
 }

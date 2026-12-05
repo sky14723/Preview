@@ -6,11 +6,11 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Microsoft.Windows.Storage.Pickers;
+using Preview.Browser;
 using Preview.Models;
+using Preview.Shell;
 using Preview.Viewer;
 using Windows.ApplicationModel.DataTransfer;
-using Windows.Storage;
-using Windows.Storage.FileProperties;
 using Windows.System;
 using Windows.UI.Core;
 
@@ -35,32 +35,65 @@ public sealed partial class MainWindow : Window
 
         ThumbList.ItemsSource = _thumbs;
         Viewer.ZoomChanged += (_, _) => UpdateStatus();
-        Viewer.ShowMessage("이미지 파일이나 폴더를 여기에 끌어다 놓거나\nCtrl+O로 파일을 여세요.");
+        Browser.FileOpenRequested += (_, path) => _ = OpenPathAsync(path);
         Closed += (_, _) => _cache.Clear();
     }
 
+    private bool IsViewerVisible => ViewerPanel.Visibility == Visibility.Visible;
+
+    /// <summary>Shows the explorer-style browser, optionally at a folder with a file selected.</summary>
+    public void ShowBrowser(string? folder = null, string? select = null)
+    {
+        if (IsFullScreen) ToggleFullScreen();
+        ViewerPanel.Visibility = Visibility.Collapsed;
+        Browser.Visibility = Visibility.Visible;
+        Title = AppName;
+
+        if (folder is not null) Browser.Navigate(folder, select);
+        else if (Browser.CurrentFolder is null) Browser.Navigate(FileBrowserView.DefaultFolder);
+        Browser.FocusList();
+
+        // Leaving the viewer: free decoded images right away.
+        _loadToken++;
+        _current = null;
+        Viewer.ShowMessage(string.Empty);
+        _cache.Clear();
+    }
+
+    private void ShowViewer()
+    {
+        Browser.Visibility = Visibility.Collapsed;
+        ViewerPanel.Visibility = Visibility.Visible;
+    }
+
+    /// <summary>A file opens in the viewer; a folder opens in the browser.</summary>
     public async Task OpenPathAsync(string path)
     {
+        path = path.Trim().Trim('"');
+        if (Directory.Exists(path))
+        {
+            ShowBrowser(path);
+            return;
+        }
+
+        if (!File.Exists(path))
+        {
+            if (!IsViewerVisible) ShowBrowser();
+            return;
+        }
+
         try
         {
-            if (Directory.Exists(path))
-            {
-                _nav.OpenFolder(path);
-            }
-            else if (File.Exists(path))
-            {
-                _nav.OpenFile(path);
-            }
-            else
-            {
-                return;
-            }
+            _nav.OpenFile(path);
         }
         catch (Exception ex)
         {
+            ShowViewer();
             Viewer.ShowMessage($"열 수 없어요.\n{ex.Message}");
             return;
         }
+
+        ShowViewer();
 
         _thumbs = new ObservableCollection<ThumbItem>(_nav.Files.Select(f => new ThumbItem(f)));
         ThumbList.ItemsSource = _thumbs;
@@ -217,17 +250,7 @@ public sealed partial class MainWindow : Window
         item.IsLoading = true;
         try
         {
-            // Explorer's thumbnail cache: fast and doesn't decode the full image.
-            var file = await StorageFile.GetFileFromPathAsync(item.FilePath);
-            using var thumb = await file.GetThumbnailAsync(ThumbnailMode.SingleItem, 96, ThumbnailOptions.ResizeThumbnail);
-            if (thumb is null) return;
-            var bitmap = new BitmapImage();
-            await bitmap.SetSourceAsync(thumb);
-            item.Thumbnail = bitmap;
-        }
-        catch (Exception)
-        {
-            // No thumbnail available (missing codec, file moved, ...). Leave it blank.
+            item.Thumbnail = await ThumbnailLoader.LoadAsync(item.FilePath, isFolder: false, 96);
         }
         finally
         {
@@ -295,6 +318,8 @@ public sealed partial class MainWindow : Window
 
     private void Root_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
     {
+        if (!IsViewerVisible) return;
+
         bool ctrl = IsDown(VirtualKey.Control);
         bool shift = IsDown(VirtualKey.Shift);
 
@@ -345,6 +370,9 @@ public sealed partial class MainWindow : Window
             case VirtualKey.Escape when IsFullScreen:
                 ToggleFullScreen();
                 break;
+            case VirtualKey.Escape:
+                BackToBrowser();
+                break;
             default:
                 return;
         }
@@ -380,6 +408,14 @@ public sealed partial class MainWindow : Window
     }
 
     // ---- Toolbar ----------------------------------------------------------
+
+    private void BackToBrowser()
+    {
+        string? current = _nav.Current;
+        ShowBrowser(current is null ? null : Path.GetDirectoryName(current), current);
+    }
+
+    private void BackToBrowser_Click(object sender, RoutedEventArgs e) => BackToBrowser();
 
     private void OpenFile_Click(object sender, RoutedEventArgs e) => _ = PickFileAsync();
 
