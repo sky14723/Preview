@@ -25,6 +25,8 @@
     <!-- Native AOT: fast startup, no JIT, smaller memory footprint -->
     <PublishAot>true</PublishAot>
     <PublishTrimmed>true</PublishTrimmed>
+    <!-- Program.cs is the entry point so the exe can also run as the crash watchdog -->
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
     <ApplicationIcon>Assets\Preview.ico</ApplicationIcon>
   </PropertyGroup>
 

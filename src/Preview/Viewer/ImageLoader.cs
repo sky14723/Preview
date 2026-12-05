@@ -25,6 +25,9 @@ public sealed class LoadedImage : IDisposable
     /// <summary>True for a camera RAW shown through the JPEG the camera embedded in it.</summary>
     public bool FromEmbeddedPreview { get; init; }
 
+    /// <summary>EXIF and other photo details; empty when the file has none.</summary>
+    public ImageMetadata Metadata { get; init; } = new();
+
     public void Dispose() => Bitmap.Dispose();
 }
 
@@ -98,6 +101,7 @@ public static class ImageLoader
         }
 
         using var streamScope = stream;
+        var metadata = await ImageMetadata.ReadAsync(decoder);
         uint width = decoder.OrientedPixelWidth;
         uint height = decoder.OrientedPixelHeight;
 
@@ -150,6 +154,7 @@ public static class ImageLoader
                 Downscaled = downscaled,
                 FrameCount = decoder.FrameCount,
                 FromEmbeddedPreview = embedded,
+                Metadata = metadata,
             };
         }
     }

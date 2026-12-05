@@ -1,0 +1,161 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Runtime.InteropServices;
+
+namespace Preview;
+
+/// <summary>
+/// A tiny companion process (Preview.exe --watchdog, no UI framework loaded, a few MB of memory)
+/// that watches every running Preview window process. If one disappears without a clean exit,
+/// it tells the user right away and offers to restart. One watchdog serves all instances and
+/// quits on its own a few seconds after the last one closes.
+/// </summary>
+internal static partial class Watchdog
+{
+    public const string Argument = "--watchdog";
+    private const string MutexName = @"Local\Preview.Watchdog";
+
+    private static readonly string SessionFolder = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Preview", "sessions");
+
+    /// <summary>Starts the watchdog if one isn't running yet. Called by the app at startup.</summary>
+    public static void EnsureRunning()
+    {
+        try
+        {
+            if (Mutex.TryOpenExisting(MutexName, out var existing))
+            {
+                existing.Dispose();
+                return;
+            }
+
+            if (Environment.ProcessPath is not { } exe) return;
+            var psi = new ProcessStartInfo(exe) { UseShellExecute = false, CreateNoWindow = true };
+            psi.ArgumentList.Add(Argument);
+            Process.Start(psi)?.Dispose();
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.Write($"watchdog start: {ex.Message}");
+        }
+    }
+
+    public static int Run()
+    {
+        using var mutex = new Mutex(true, MutexName, out bool created);
+        if (!created) return 0; // another watchdog is already on duty
+
+        var watched = new Dictionary<int, Process>();
+        DateTime idleSince = DateTime.UtcNow;
+        while (true)
+        {
+            // Pick up new instances from their session markers.
+            foreach (var (pid, marker) in ReadMarkers())
+            {
+                if (watched.ContainsKey(pid)) continue;
+                try
+                {
+                    var p = Process.GetProcessById(pid);
+                    _ = p.Handle; // keep a handle so the exit code survives the process
+                    watched[pid] = p;
+                }
+                catch (Exception)
+                {
+                    // Already gone before we saw it: the marker tells us it didn't exit cleanly.
+                    Report(pid, marker, exitCode: null);
+                }
+            }
+
+            foreach (var (pid, p) in watched.ToList())
+            {
+                bool exited;
+                try
+                {
+                    exited = p.HasExited;
+                }
+                catch (Exception)
+                {
+                    exited = true;
+                }
+
+                if (!exited) continue;
+                watched.Remove(pid);
+                int? code = null;
+                try { code = p.ExitCode; } catch (Exception) { }
+                p.Dispose();
+
+                // A clean exit removes the marker first; a marker left behind means a crash.
+                string marker = Path.Combine(SessionFolder, $"{pid}.run");
+                if (File.Exists(marker)) Report(pid, marker, code);
+            }
+
+            if (watched.Count > 0) idleSince = DateTime.UtcNow;
+            else if (DateTime.UtcNow - idleSince > TimeSpan.FromSeconds(10)) return 0;
+
+            Thread.Sleep(500);
+        }
+    }
+
+    private static IEnumerable<(int Pid, string Marker)> ReadMarkers()
+    {
+        string[] files;
+        try
+        {
+            files = Directory.Exists(SessionFolder) ? Directory.GetFiles(SessionFolder, "*.run") : [];
+        }
+        catch (Exception)
+        {
+            yield break;
+        }
+
+        foreach (var file in files)
+        {
+            if (int.TryParse(Path.GetFileNameWithoutExtension(file), NumberStyles.Integer, CultureInfo.InvariantCulture, out int pid)) yield return (pid, file);
+        }
+    }
+
+    private static void Report(int pid, string marker, int? exitCode)
+    {
+        string reason = string.Empty;
+        try
+        {
+            var lines = File.ReadAllLines(marker);
+            if (lines.Length > 2) reason = string.Join('\n', lines.Skip(2)).Trim();
+            File.Delete(marker); // handled here, so the next start doesn't ask again
+        }
+        catch (Exception)
+        {
+        }
+
+        string what = exitCode switch
+        {
+            null => "앱이 예기치 않게 종료됐어요.",
+            unchecked((int)0xC0000005) => "메모리 접근 오류(0xC0000005)로 앱이 종료됐어요.",
+            unchecked((int)0xC0000409) => "앱이 스스로 멈춰야 하는 오류(0xC0000409)를 만나 종료됐어요.",
+            unchecked((int)0xC00000FD) => "스택 넘침(0xC00000FD)으로 앱이 종료됐어요.",
+            unchecked((int)0xE0434352) => "처리하지 못한 .NET 오류로 앱이 종료됐어요.",
+            1 => "작업 관리자 등에서 앱이 강제로 종료됐거나 오류로 종료됐어요.",
+            _ => $"앱이 오류 코드 0x{exitCode.Value:X8}로 종료됐어요.",
+        };
+
+        Diagnostics.Write($"watchdog: pid {pid} ended without clean exit, code {exitCode?.ToString("X8") ?? "?"} {reason}");
+        string text = $"{what}\n\n" + (reason.Length > 0 ? $"마지막 오류: {reason}\n\n" : string.Empty)
+            + $"기록: {CrashLog.FilePath}\n\n{AppInfo.DisplayName}을(를) 다시 시작할까요?";
+
+        // MB_YESNO | MB_ICONERROR | MB_SETFOREGROUND | MB_TOPMOST
+        int answer = MessageBox(0, text, $"{AppInfo.DisplayName} 오류 알림", 0x4 | 0x10 | 0x10000 | 0x40000);
+        if (answer == 6 && Environment.ProcessPath is { } exe)
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false })?.Dispose();
+            }
+            catch (Exception)
+            {
+            }
+        }
+    }
+
+    [LibraryImport("user32.dll", EntryPoint = "MessageBoxW", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial int MessageBox(nint hWnd, string text, string caption, uint type);
+}

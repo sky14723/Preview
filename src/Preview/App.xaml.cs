@@ -39,6 +39,7 @@ public partial class App : Application
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
         var previousCrash = CrashMonitor.Start();
+        Watchdog.EnsureRunning();
         _window = new MainWindow();
 
         // "Preview.exe <file>" is how Windows starts us for a file association:

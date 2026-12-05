@@ -395,6 +395,7 @@ public sealed partial class MainWindow : Window
         }
 
         UpdateStatus();
+        UpdateInfoPanel();
 
         // Pre-decode neighbours, release everything else.
         var keep = new List<string>(3) { path };
@@ -438,6 +439,66 @@ public sealed partial class MainWindow : Window
         if (index >= 0 && index < _thumbs.Count && ThumbList.Visibility == Visibility.Visible)
         {
             ThumbList.ScrollIntoView(_thumbs[index]);
+        }
+    }
+
+    private void InfoToggle_Click(object sender, RoutedEventArgs e)
+    {
+        InfoPanel.Visibility = InfoToggle.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        UpdateInfoPanel();
+    }
+
+    /// <summary>Fills the photo-info side panel for the current image.</summary>
+    private void UpdateInfoPanel()
+    {
+        if (InfoPanel.Visibility != Visibility.Visible) return;
+        InfoList.Children.Clear();
+        MapLink.Visibility = Visibility.Collapsed;
+
+        void Row(string label, string value)
+        {
+            var panel = new StackPanel { Spacing = 2 };
+            panel.Children.Add(new TextBlock
+            {
+                Text = label,
+                FontSize = 12,
+                Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
+            });
+            panel.Children.Add(new TextBlock { Text = value, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true });
+            InfoList.Children.Add(panel);
+        }
+
+        if (_nav.Current is not { } path || _current is not { } image)
+        {
+            Row("", "표시할 정보가 없어요.");
+            return;
+        }
+
+        Row("파일", Path.GetFileName(path));
+        Row("크기", $"{image.PixelWidth} × {image.PixelHeight} 픽셀 ({image.PixelWidth * (double)image.PixelHeight / 1_000_000:0.#}MP)");
+        Row("파일 크기", FormatBytes(image.FileSize));
+        if (!Archives.ArchivePath.IsVirtual(path))
+        {
+            try
+            {
+                Row("수정한 날짜", File.GetLastWriteTime(path).ToString("yyyy-MM-dd HH:mm:ss"));
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        if (image.Metadata.Items.Count == 0)
+        {
+            Row("EXIF", "이 이미지에는 촬영 정보가 없어요.");
+        }
+
+        foreach (var (label, value) in image.Metadata.Items) Row(label, value);
+
+        if (image.Metadata is { Latitude: { } lat, Longitude: { } lon })
+        {
+            MapLink.NavigateUri = new Uri(FormattableString.Invariant($"https://www.openstreetmap.org/?mlat={lat:0.000000}&mlon={lon:0.000000}#map=16/{lat:0.000000}/{lon:0.000000}"));
+            MapLink.Visibility = Visibility.Visible;
         }
     }
 
@@ -622,6 +683,10 @@ public sealed partial class MainWindow : Window
                 break;
             case VirtualKey.R when !ctrl:
                 Viewer.Rotate(1);
+                break;
+            case VirtualKey.I when !ctrl:
+                InfoToggle.IsChecked = InfoToggle.IsChecked != true;
+                InfoToggle_Click(InfoToggle, new RoutedEventArgs());
                 break;
             case VirtualKey.T when !ctrl:
                 SetThumbnailsVisible(ThumbList.Visibility != Visibility.Visible);

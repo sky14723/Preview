@@ -133,6 +133,15 @@
                     <FontIcon Glyph="&#xE8B9;" />
                 </AppBarToggleButton.Icon>
             </AppBarToggleButton>
+            <AppBarToggleButton
+                x:Name="InfoToggle"
+                Click="InfoToggle_Click"
+                Label="정보"
+                ToolTipService.ToolTip="사진 정보(EXIF) 보기 (I)">
+                <AppBarToggleButton.Icon>
+                    <FontIcon Glyph="&#xE946;" />
+                </AppBarToggleButton.Icon>
+            </AppBarToggleButton>
             <AppBarButton Click="FullScreen_Click" Label="전체 화면" ToolTipService.ToolTip="전체 화면 (F11)">
                 <AppBarButton.Icon>
                     <FontIcon Glyph="&#xE740;" />
@@ -140,7 +149,28 @@
             </AppBarButton>
         </CommandBar>
 
-        <viewer:ImageView x:Name="Viewer" Grid.Row="1" />
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <viewer:ImageView x:Name="Viewer" />
+            <ScrollViewer
+                x:Name="InfoPanel"
+                Grid.Column="1"
+                Width="280"
+                Padding="16,12"
+                Background="{ThemeResource LayerFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                BorderThickness="1,0,0,0"
+                Visibility="Collapsed">
+                <StackPanel Spacing="10">
+                    <TextBlock Style="{ThemeResource BodyStrongTextBlockStyle}" Text="사진 정보" />
+                    <StackPanel x:Name="InfoList" Spacing="8" />
+                    <HyperlinkButton x:Name="MapLink" Padding="0" Content="지도에서 보기" Visibility="Collapsed" />
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
 
         <ListView
             x:Name="ThumbList"
