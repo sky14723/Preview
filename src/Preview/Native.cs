@@ -8,6 +8,10 @@ internal static partial class Native
     [LibraryImport("shlwapi.dll", StringMarshalling = StringMarshalling.Utf16)]
     internal static partial int StrCmpLogicalW(string psz1, string psz2);
 
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool SetForegroundWindow(nint hWnd);
+
     internal const int SHCNE_ASSOCCHANGED = 0x08000000;
 
     [LibraryImport("shell32.dll")]

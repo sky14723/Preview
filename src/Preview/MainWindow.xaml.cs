@@ -113,12 +113,25 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>Files opened from the list get their own window, so the list stays where it was.</summary>
-    private static void OpenInNewWindow(string path)
+    private static async void OpenInNewWindow(string path)
     {
         var window = new MainWindow(viewerWindow: true);
         App.Track(window);
         window.Activate();
         _ = window.OpenPathAsync(path);
+
+        // The rest of the double-click (mouse up, list focus) lands on the list window after this
+        // returns and pulls it back in front. Bring the new window forward once that has settled.
+        await Task.Delay(120);
+        window.BringToFront();
+    }
+
+    public void BringToFront()
+    {
+        nint hwnd = Microsoft.UI.Win32Interop.GetWindowFromWindowId(AppWindow.Id);
+        AppWindow.MoveInZOrderAtTop();
+        Native.SetForegroundWindow(hwnd);
+        Activate();
     }
 
     /// <summary>A file opens in the viewer; a folder opens in the browser.</summary>
