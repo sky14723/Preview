@@ -1,0 +1,43 @@
+# Preview
+
+가볍고 빠른 Windows용 미리보기 앱이에요. 이미지, PDF, 문서를 보고 간단한 이미지 편집을 할 수 있어요.
+
+- **기술:** C# · .NET 10 · WinUI 3 (Windows App SDK) · Win2D · Native AOT
+- **지원 OS:** Windows 10 (1809) 이상, x64 / ARM64
+- 웹뷰를 쓰지 않고, 별도 런타임 설치 없이 폴더째 복사해서 실행할 수 있어요.
+
+## 로드맵
+
+1. 이미지 뷰어 ← 진행 중
+2. PDF 뷰어, 텍스트 뷰어
+3. 문서 미리보기 (PowerPoint, Word, Excel, HWP, HWPX)
+4. 이미지 편집 (자르기, 회전, 크기 조절, 텍스트, 도형·연필, 사진 추가, 밝기·명암)
+5. 설치 파일
+
+## 이미지 뷰어
+
+지원 형식: JPG, PNG, GIF(첫 프레임), BMP, TIFF, WebP, ICO, JPEG XR, HEIC/HEIF·AVIF(Microsoft Store 확장 설치 시)
+
+| 동작 | 키 / 마우스 |
+| --- | --- |
+| 파일 열기 / 폴더 열기 | Ctrl+O / Ctrl+Shift+O, 또는 창에 끌어다 놓기 |
+| 다음 / 이전 | → ← · PageDown PageUp · Space Backspace |
+| 처음 / 마지막 | Home / End |
+| 확대 / 축소 | + / − · 마우스 휠 |
+| 화면에 맞춤 / 원본 크기 | 0 / 1 · 더블클릭 |
+| 이동 | 마우스 드래그 |
+| 회전(보기만, 파일은 안 바뀜) | L / R |
+| 썸네일 보이기·숨기기 | T |
+| 전체 화면 | F11 (나가기 Esc) |
+
+명령줄에서 `Preview.exe <파일 또는 폴더>`로 바로 열 수도 있어요.
+
+## 빌드
+
+Visual Studio 2026(“WinUI 애플리케이션 개발” 워크로드) 또는 .NET 10 SDK와 C++ 빌드 도구가 필요해요.
+
+```powershell
+dotnet publish src/Preview/Preview.csproj -c Release -r win-x64 -p:Platform=x64 -o out/win-x64
+```
+
+`out/win-x64/Preview.exe`를 실행하면 돼요. GitHub에 올릴 때마다 Actions가 x64·ARM64로 빌드하고, 결과물을 Artifacts로 내려받을 수 있어요.
