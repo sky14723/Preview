@@ -175,7 +175,7 @@ internal static unsafe partial class ErrorDialog
         // Command links put an optional note on a second line.
         var labels = choices.Select(c => c.Note is null ? c.Text : $"{c.Text}\n{c.Note}").ToArray();
         bool links = choices.Any(c => c.Note is not null);
-        string? footer = logPath is null ? null : $"기록 파일: <a href=\"{logPath}\">{logPath}</a>";
+        string? footer = null;
 
         var handles = new List<GCHandle>();
         char* Pin(string? s)
@@ -197,7 +197,7 @@ internal static unsafe partial class ErrorDialog
             }
 
             // "오류 기록 보기" opens the log in Notepad (or the picker) and leaves this window open.
-            if (hasLog) buttons[choices.Count] = new TASKDIALOG_BUTTON { nButtonID = OpenLogId, pszButtonText = Pin(links ? "오류 기록 보기\n메모장 같은 텍스트 앱으로 열어요" : "오류 기록 보기") };
+            if (hasLog) buttons[choices.Count] = new TASKDIALOG_BUTTON { nButtonID = OpenLogId, pszButtonText = Pin(links ? "오류 내용 보기\n메모장 같은 텍스트 앱으로 열어요" : "오류 내용 보기") };
             t_logPath = hasLog ? logPath : null;
 
             var config = new TASKDIALOGCONFIG
@@ -213,9 +213,9 @@ internal static unsafe partial class ErrorDialog
                 cButtons = (uint)count,
                 pButtons = count > 0 ? buttons : null,
                 nDefaultButton = choices.Count > 0 ? choices[0].Id : 0,
-                pszExpandedInformation = Pin(string.IsNullOrWhiteSpace(details) ? null : details),
-                pszExpandedControlText = Pin("자세히 숨기기"),
-                pszCollapsedControlText = Pin("자세히 보기"),
+                pszExpandedInformation = Pin(hasLog || string.IsNullOrWhiteSpace(details) ? null : details),
+                pszExpandedControlText = Pin("오류 내용 숨기기"),
+                pszCollapsedControlText = Pin("오류 내용 보기"),
                 pszFooter = Pin(footer),
                 pfCallback = &Callback,
                 lpCallbackData = topmost ? 1 : 0,

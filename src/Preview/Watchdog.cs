@@ -143,26 +143,36 @@ internal static partial class Watchdog
 
         string what = exitCode switch
         {
-            null => "앱이 예기치 않게 종료됐어요.",
-            unchecked((int)0xC0000005) => "메모리 접근 오류(0xC0000005)로 앱이 종료됐어요.",
-            unchecked((int)0xC0000409) => "앱이 스스로 멈춰야 하는 오류(0xC0000409)를 만나 종료됐어요.",
-            unchecked((int)0xC00000FD) => "스택 넘침(0xC00000FD)으로 앱이 종료됐어요.",
-            unchecked((int)0xE0434352) => "처리하지 못한 .NET 오류로 앱이 종료됐어요.",
-            1 => "작업 관리자 등에서 앱이 강제로 종료됐거나 오류로 종료됐어요.",
-            _ => $"앱이 오류 코드 0x{exitCode.Value:X8}로 종료됐어요.",
+            null => "예기치 않게 종료되었습니다.",
+            unchecked((int)0xC0000005) => "메모리 접근 오류(0xC0000005)로 종료되었습니다.",
+            unchecked((int)0xC0000409) => "더 진행할 수 없는 오류(0xC0000409)로 종료되었습니다.",
+            unchecked((int)0xC00000FD) => "스택 넘침(0xC00000FD)으로 종료되었습니다.",
+            unchecked((int)0xE0434352) => "처리하지 못한 .NET 오류로 종료되었습니다.",
+            1 => "작업 관리자 등에서 강제로 종료되었거나 오류로 종료되었습니다.",
+            _ => $"오류 코드 0x{exitCode.Value:X8}로 종료되었습니다.",
         };
 
         Diagnostics.Write($"watchdog: pid {pid} ended without clean exit, code {exitCode?.ToString("X8") ?? "?"} {reason}");
         string details = $"종료 코드: {(exitCode is { } c ? $"0x{c:X8}" : "알 수 없음")}\n프로세스: {pid}"
             + (file is null ? string.Empty : $"\n파일: {file}")
             + (reason.Length > 0 ? $"\n\n마지막 오류:\n{reason}" : string.Empty);
+        // Put what we know into crash.log, so "오류 내용 보기" shows it.
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(CrashLog.FilePath)!);
+            File.AppendAllText(CrashLog.FilePath, $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] 감시 프로그램: {which} 종료\n{what}\n{details}\n\n");
+        }
+        catch (Exception)
+        {
+        }
+
         const int ReopenId = 100, CloseId = 101;
         int choice = ErrorDialog.Show(
             $"{AppInfo.DisplayName} 오류 알림",
-            $"{AppInfo.DisplayName}의 {which}이 예기치 않게 닫혔어요",
-            what + (reason.Length > 0 ? $"\n\n{reason.Split('\n')[0]}" : string.Empty),
+            $"{AppInfo.DisplayName} 앱에 문제가 있어서 {which}이 종료되었습니다.",
+            $"{what} 불편을 끼쳐드려서 죄송합니다.\n\n어떤 작업 중이었다면, 작업 중이던 정보를 잃게 될 수도 있습니다.",
             [
-                new ErrorDialog.Choice(ReopenId, file is null ? "프로그램 다시 시작" : "이 파일 다시 열기"),
+                new ErrorDialog.Choice(ReopenId, file is null ? "다시 시작" : "이 파일 다시 열기"),
                 new ErrorDialog.Choice(CloseId, "닫기"),
             ],
             cancelId: CloseId,

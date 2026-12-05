@@ -30,8 +30,8 @@ internal static class CrashLog
         {
             int choice = ErrorDialog.Show(
                 AppInfo.DisplayName,
-                "오류가 발생했어요",
-                $"{AppInfo.DisplayName}은(는) 계속 쓸 수 있지만, 하던 작업이 있으면 저장해 두는 게 좋아요.\n\n{ex.Message}",
+                $"{AppInfo.DisplayName} 앱에 문제가 있어서 프로그램을 종료해야 합니다.",
+                "진행할 수 없습니다. 불편을 끼쳐드려서 죄송합니다.\n\n어떤 작업 중이었다면, 작업 중이던 정보를 잃게 될 수도 있습니다.",
                 [
                     new ErrorDialog.Choice(ContinueId, "계속 사용"),
                     new ErrorDialog.Choice(RestartId, "다시 시작"),
@@ -56,11 +56,11 @@ internal static class CrashLog
         {
             int choice = ErrorDialog.Show(
                 AppInfo.DisplayName,
-                $"{AppInfo.DisplayName}이(가) 작동을 멈췄어요",
-                "문제가 생겨서 프로그램을 닫아야 해요. 같은 문제가 계속되면 아래 오류 기록을 알려 주세요." + (ex is null ? string.Empty : $"\n\n{ex.Message}"),
+                $"{AppInfo.DisplayName} 앱에 문제가 있어서 프로그램을 종료해야 합니다.",
+                "진행할 수 없습니다. 불편을 끼쳐드려서 죄송합니다.\n\n어떤 작업 중이었다면, 작업 중이던 정보를 잃게 될 수도 있습니다.",
                 [
-                    new ErrorDialog.Choice(RestartId, "프로그램 다시 시작"),
-                    new ErrorDialog.Choice(CloseId, "프로그램 닫기"),
+                    new ErrorDialog.Choice(RestartId, "다시 시작"),
+                    new ErrorDialog.Choice(CloseId, "닫기"),
                 ],
                 cancelId: CloseId,
                 kind: ErrorDialog.Kind.Error,
