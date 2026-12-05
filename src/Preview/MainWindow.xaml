@@ -21,24 +21,41 @@
         DragOver="Root_DragOver"
         Drop="Root_Drop"
         PreviewKeyDown="Root_PreviewKeyDown">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
 
-        <browser:FileBrowserView x:Name="Browser" Visibility="Collapsed" />
+        <!-- Windows 11 style title bar: app icon and file name, drawn by the app over Mica. -->
+        <TitleBar
+            x:Name="AppTitleBar"
+            Grid.Row="0"
+            IsBackButtonVisible="False"
+            IsPaneToggleButtonVisible="False" />
 
-        <pdf:PdfView x:Name="PdfViewer" Visibility="Collapsed" />
+        <browser:FileBrowserView x:Name="Browser" Grid.Row="1" Visibility="Collapsed" />
 
-        <text:TextView x:Name="TextViewer" Visibility="Collapsed" />
+        <pdf:PdfView x:Name="PdfViewer" Grid.Row="1" Visibility="Collapsed" />
 
-        <docs:DocumentView x:Name="DocViewer" Visibility="Collapsed" />
+        <text:TextView x:Name="TextViewer" Grid.Row="1" Visibility="Collapsed" />
 
-        <slides:SlideView x:Name="SlideViewer" Visibility="Collapsed" />
+        <docs:DocumentView x:Name="DocViewer" Grid.Row="1" Visibility="Collapsed" />
 
-        <media:MediaView x:Name="MediaViewer" Visibility="Collapsed" />
+        <slides:SlideView x:Name="SlideViewer" Grid.Row="1" Visibility="Collapsed" />
 
-        <archives:ArchiveView x:Name="ArchiveViewer" Visibility="Collapsed" />
+        <media:MediaView x:Name="MediaViewer" Grid.Row="1" Visibility="Collapsed" />
 
-        <editor:ImageEditorView x:Name="Editor" Visibility="Collapsed" />
+        <archives:ArchiveView x:Name="ArchiveViewer" Grid.Row="1" Visibility="Collapsed" />
 
-        <Grid x:Name="ViewerPanel" Visibility="Collapsed">
+        <editor:ImageEditorView x:Name="Editor" Grid.Row="1" Visibility="Collapsed" />
+
+        <Grid
+            x:Name="ViewerPanel"
+            Grid.Row="1"
+            Background="#FF141414"
+            PointerMoved="ViewerPanel_PointerMoved"
+            RequestedTheme="Dark"
+            Visibility="Collapsed">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -49,8 +66,12 @@
         <CommandBar
             x:Name="Toolbar"
             Grid.Row="0"
-            HorizontalAlignment="Left"
-            Background="Transparent"
+            Canvas.ZIndex="1"
+            HorizontalAlignment="Stretch"
+            HorizontalContentAlignment="Left"
+            Background="#D91C1C1C"
+            PointerEntered="Chrome_PointerEntered"
+            PointerExited="Chrome_PointerExited"
             DefaultLabelPosition="Right"
             IsDynamicOverflowEnabled="True"
             OverflowButtonVisibility="Auto">
@@ -174,7 +195,7 @@
             </AppBarButton>
         </CommandBar>
 
-        <Grid Grid.Row="1">
+        <Grid Grid.Row="0" Grid.RowSpan="4">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
@@ -201,6 +222,10 @@
             x:Name="ThumbList"
             Grid.Row="2"
             Height="100"
+            Canvas.ZIndex="1"
+            Background="#D91C1C1C"
+            PointerEntered="Chrome_PointerEntered"
+            PointerExited="Chrome_PointerExited"
             ContainerContentChanging="ThumbList_ContainerContentChanging"
             ScrollViewer.HorizontalScrollBarVisibility="Auto"
             ScrollViewer.HorizontalScrollMode="Enabled"
@@ -233,6 +258,10 @@
             x:Name="StatusBar"
             Grid.Row="3"
             Padding="12,4"
+            Canvas.ZIndex="1"
+            Background="#D91C1C1C"
+            PointerEntered="Chrome_PointerEntered"
+            PointerExited="Chrome_PointerExited"
             ColumnSpacing="20">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />

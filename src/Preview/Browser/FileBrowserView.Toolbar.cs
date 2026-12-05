@@ -67,13 +67,23 @@ public sealed partial class FileBrowserView
         {
         }
 
+        var theme = Appearance.Theme;
+        ThemeSystem.IsChecked = theme == AppThemeChoice.System;
+        ThemeLight.IsChecked = theme == AppThemeChoice.Light;
+        ThemeDark.IsChecked = theme == AppThemeChoice.Dark;
+
         SyncSortMenu();
         ApplyPreviewPane();
         SyncSizeSlider();
         UpdateSelectionInfo();
     }
 
-    private void SaveSetting(string name, object value)
+    private void Theme_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: string tag } && Enum.TryParse(tag, out AppThemeChoice theme)) Appearance.SetTheme(theme);
+    }
+
+        private void SaveSetting(string name, object value)
     {
         try
         {

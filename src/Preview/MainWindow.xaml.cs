@@ -38,7 +38,27 @@ public sealed partial class MainWindow : Window
     {
         InitializeComponent();
         _viewerWindow = viewerWindow;
-        Title = AppName;
+
+        // Modern window: content under the title bar, Mica behind it (Windows 11), the user's light/dark choice.
+        ExtendsContentIntoTitleBar = true;
+        SetTitleBar(AppTitleBar);
+        try
+        {
+            string png = Path.Combine(AppContext.BaseDirectory, "Assets", "Preview.png");
+            if (File.Exists(png)) AppTitleBar.IconSource = new ImageIconSource { ImageSource = new BitmapImage(new Uri(png)) };
+        }
+        catch
+        {
+        }
+
+        if (Appearance.UseMica(this)) Root.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        Appearance.Register(this);
+        _chromeTimer = DispatcherQueue.CreateTimer();
+        _chromeTimer.Interval = TimeSpan.FromSeconds(2.5);
+        _chromeTimer.IsRepeating = false;
+        _chromeTimer.Tick += (_, _) => HideViewerChrome();
+
+        SetWindowTitle(AppName);
         if (File.Exists(AppInfo.IconPath)) AppWindow.SetIcon(AppInfo.IconPath);
         AppWindow.Resize(viewerWindow ? new Windows.Graphics.SizeInt32(1200, 820) : new Windows.Graphics.SizeInt32(1280, 860));
 
@@ -130,13 +150,60 @@ public sealed partial class MainWindow : Window
 
     private bool IsViewerVisible => ViewerPanel.Visibility == Visibility.Visible;
 
+    private void SetWindowTitle(string title)
+    {
+        Title = title;
+        AppTitleBar.Title = title;
+    }
+
+    // ---- Photo viewer chrome: shows on mouse move, fades out after a moment ----------
+
+    private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _chromeTimer;
+    private bool _pointerOnChrome;
+
+    private void ViewerPanel_PointerMoved(object sender, PointerRoutedEventArgs e)
+    {
+        ShowViewerChrome();
+        _chromeTimer.Stop();
+        _chromeTimer.Start();
+    }
+
+    private void Chrome_PointerEntered(object sender, PointerRoutedEventArgs e) => _pointerOnChrome = true;
+
+    private void Chrome_PointerExited(object sender, PointerRoutedEventArgs e) => _pointerOnChrome = false;
+
+    private void ShowViewerChrome()
+    {
+        foreach (var e in (UIElement[])[Toolbar, ThumbList, StatusBar])
+        {
+            e.Opacity = 1;
+            e.IsHitTestVisible = true;
+        }
+    }
+
+    private void HideViewerChrome()
+    {
+        // Keep it while the mouse is on it, a menu is open, or no picture is showing.
+        if (_pointerOnChrome || Toolbar.IsOpen || _current is null || !IsViewerVisible)
+        {
+            _chromeTimer.Start();
+            return;
+        }
+
+        foreach (var e in (UIElement[])[Toolbar, ThumbList, StatusBar])
+        {
+            e.Opacity = 0;
+            e.IsHitTestVisible = false;
+        }
+    }
+
     /// <summary>Shows the explorer-style browser, optionally at a folder with a file selected.</summary>
     public void ShowBrowser(string? folder = null, string? select = null)
     {
         if (IsFullScreen) ToggleFullScreen();
         ArchiveViewer.Close();
         ShowPanel(Browser);
-        Title = AppName;
+        SetWindowTitle(AppName);
 
         if (folder is not null) Browser.Navigate(folder, select);
         else if (Browser.CurrentFolder is null) Browser.Navigate(FileBrowserView.DefaultFolder);
@@ -209,7 +276,7 @@ public sealed partial class MainWindow : Window
         if (ArchiveViewer.IsOpen && file is not null && (Archives.ArchivePath.IsVirtual(file) || Archives.ArchiveStore.IsTempFile(file)))
         {
             ShowPanel(ArchiveViewer);
-            Title = $"{Path.GetFileName(ArchiveViewer.FilePath)} - {AppName}";
+            SetWindowTitle($"{Path.GetFileName(ArchiveViewer.FilePath)} - {AppName}");
             ArchiveViewer.Reveal(file);
             return;
         }
@@ -371,41 +438,41 @@ public sealed partial class MainWindow : Window
         {
             case FileKind.Pdf:
                 ShowPanel(PdfViewer);
-                Title = $"{Path.GetFileName(path)} - {AppName}";
+                SetWindowTitle($"{Path.GetFileName(path)} - {AppName}");
                 await PdfViewer.OpenAsync(path);
                 return;
             case FileKind.Text when Documents.Paged.HtmlReader.CanOpen(path):
                 ShowPanel(SlideViewer);
-                Title = $"{Path.GetFileName(path)} - {AppName}";
+                SetWindowTitle($"{Path.GetFileName(path)} - {AppName}");
                 if (await SlideViewer.OpenAsync(path)) return;
                 ShowPanel(TextViewer);
                 await TextViewer.OpenAsync(path);
                 return;
             case FileKind.Text:
                 ShowPanel(TextViewer);
-                Title = $"{Path.GetFileName(path)} - {AppName}";
+                SetWindowTitle($"{Path.GetFileName(path)} - {AppName}");
                 await TextViewer.OpenAsync(path);
                 return;
             case FileKind.Archive:
                 ShowPanel(ArchiveViewer);
-                Title = $"{Path.GetFileName(path)} - {AppName}";
+                SetWindowTitle($"{Path.GetFileName(path)} - {AppName}");
                 await ArchiveViewer.OpenAsync(path);
                 return;
             case FileKind.Media:
                 ShowPanel(MediaViewer);
-                Title = $"{Path.GetFileName(path)} - {AppName}";
+                SetWindowTitle($"{Path.GetFileName(path)} - {AppName}");
                 MediaViewer.Open(path);
                 return;
             case FileKind.Document when Documents.Slides.SlideView.CanOpen(path):
                 ShowPanel(SlideViewer);
-                Title = $"{Path.GetFileName(path)} - {AppName}";
+                SetWindowTitle($"{Path.GetFileName(path)} - {AppName}");
                 if (await SlideViewer.OpenAsync(path)) return;
                 ShowPanel(DocViewer);
                 await DocViewer.OpenAsync(path);
                 return;
             case FileKind.Document:
                 ShowPanel(DocViewer);
-                Title = $"{Path.GetFileName(path)} - {AppName}";
+                SetWindowTitle($"{Path.GetFileName(path)} - {AppName}");
                 await DocViewer.OpenAsync(path);
                 return;
         }
@@ -430,7 +497,7 @@ public sealed partial class MainWindow : Window
         {
             _current = null;
             _cache.Clear();
-            Title = AppName;
+            SetWindowTitle(AppName);
             Viewer.ShowMessage("이 폴더에는 볼 수 있는 이미지가 없어요.");
             UpdateStatus();
             return;
@@ -480,7 +547,7 @@ public sealed partial class MainWindow : Window
         if (path is null) return;
 
         int token = ++_loadToken;
-        Title = $"{Path.GetFileName(path)} - {AppName}";
+        SetWindowTitle($"{Path.GetFileName(path)} - {AppName}");
         SyncThumbSelection();
 
         LoadedImage? image = null;
@@ -921,6 +988,7 @@ public sealed partial class MainWindow : Window
         if (enter && !CanGoFullScreen) return;
         AppWindow.SetPresenter(enter ? AppWindowPresenterKind.FullScreen : AppWindowPresenterKind.Overlapped);
         var chrome = enter ? Visibility.Collapsed : Visibility.Visible;
+        AppTitleBar.Visibility = chrome;
         Toolbar.Visibility = chrome;
         StatusBar.Visibility = chrome;
         ThumbList.Visibility = !enter && _thumbsVisible ? Visibility.Visible : Visibility.Collapsed;
@@ -956,7 +1024,7 @@ public sealed partial class MainWindow : Window
 
         if (IsFullScreen) ToggleFullScreen();
         ShowPanel(Editor);
-        Title = $"{Path.GetFileName(path)} (편집) - {AppName}";
+        SetWindowTitle($"{Path.GetFileName(path)} (편집) - {AppName}");
         await Editor.OpenAsync(path);
     }
 

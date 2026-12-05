@@ -290,6 +290,14 @@
                         <MenuFlyoutSeparator />
                         <ToggleMenuFlyoutItem x:Name="ShowAllMenuItem" Click="ShowAll_Click" Text="모든 파일 보기" />
                         <ToggleMenuFlyoutItem x:Name="PreviewPaneToggle" Click="PreviewPane_Click" IsChecked="True" Text="미리보기 창" />
+                        <MenuFlyoutSubItem Text="테마">
+                            <MenuFlyoutSubItem.Icon>
+                                <FontIcon Glyph="&#xE790;" />
+                            </MenuFlyoutSubItem.Icon>
+                            <RadioMenuFlyoutItem x:Name="ThemeSystem" Click="Theme_Click" GroupName="Theme" Tag="System" Text="Windows 설정 따르기" />
+                            <RadioMenuFlyoutItem x:Name="ThemeLight" Click="Theme_Click" GroupName="Theme" Tag="Light" Text="밝게" />
+                            <RadioMenuFlyoutItem x:Name="ThemeDark" Click="Theme_Click" GroupName="Theme" Tag="Dark" Text="어둡게" />
+                        </MenuFlyoutSubItem>
                         <MenuFlyoutSeparator />
                         <MenuFlyoutItem Click="DefaultApp_Click" Text="파일 연결">
                             <MenuFlyoutItem.Icon>
@@ -375,11 +383,19 @@
                 <ColumnDefinition x:Name="PreviewColumn" Width="300" />
             </Grid.ColumnDefinitions>
 
+            <!-- The file list sits on a rounded card over the Mica background (Windows 11 style). -->
+            <Border
+                Grid.Column="1"
+                Margin="0,0,0,6"
+                Background="{ThemeResource LayerFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="8" />
+
             <!-- Folder tree -->
             <Border
                 Grid.Column="0"
-                BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
-                BorderThickness="0,0,1,0">
+                Padding="4,0,6,0">
                 <TreeView
                     x:Name="FolderTree"
                     Expanding="FolderTree_Expanding"
@@ -556,8 +572,11 @@
             <Grid
                 x:Name="PreviewPane"
                 Grid.Column="2"
-                BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
-                BorderThickness="1,0,0,0">
+                Margin="6,0,8,6"
+                Background="{ThemeResource LayerFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="8">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
@@ -575,9 +594,7 @@
         <!-- Status bar -->
         <Grid
             Grid.Row="3"
-            Padding="12,4"
-            BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
-            BorderThickness="0,1,0,0"
+            Padding="12,2,12,6"
             ColumnSpacing="24">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
