@@ -32,16 +32,28 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <Button x:Name="BackButton" Grid.Column="0" Click="Back_Click" Style="{StaticResource NavButtonStyle}" ToolTipService.ToolTip="뒤로 (Alt+←)">
-                <FontIcon FontSize="14" Glyph="&#xE72B;" />
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <FontIcon FontSize="14" Glyph="&#xE72B;" />
+                    <TextBlock Text="뒤로" />
+                </StackPanel>
             </Button>
             <Button x:Name="ForwardButton" Grid.Column="1" Click="Forward_Click" Style="{StaticResource NavButtonStyle}" ToolTipService.ToolTip="앞으로 (Alt+→)">
-                <FontIcon FontSize="14" Glyph="&#xE72A;" />
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <FontIcon FontSize="14" Glyph="&#xE72A;" />
+                    <TextBlock Text="앞으로" />
+                </StackPanel>
             </Button>
             <Button x:Name="UpButton" Grid.Column="2" Click="Up_Click" Style="{StaticResource NavButtonStyle}" ToolTipService.ToolTip="상위 폴더 (Alt+↑)">
-                <FontIcon FontSize="14" Glyph="&#xE74A;" />
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <FontIcon FontSize="14" Glyph="&#xE74A;" />
+                    <TextBlock Text="상위 폴더" />
+                </StackPanel>
             </Button>
             <Button Grid.Column="3" Click="Refresh_Click" Style="{StaticResource NavButtonStyle}" ToolTipService.ToolTip="새로 고침 (F5)">
-                <FontIcon FontSize="14" Glyph="&#xE72C;" />
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <FontIcon FontSize="14" Glyph="&#xE72C;" />
+                    <TextBlock Text="새로 고침" />
+                </StackPanel>
             </Button>
             <TextBox
                 x:Name="AddressBox"
@@ -72,7 +84,7 @@
                     </MenuFlyout>
                 </DropDownButton.Flyout>
             </DropDownButton>
-            <Button Grid.Column="6" VerticalAlignment="Center" Click="DefaultApp_Click" ToolTipService.ToolTip="Preview로 열 파일 형식 고르기">
+            <Button Grid.Column="6" VerticalAlignment="Center" Click="DefaultApp_Click" ToolTipService.ToolTip="이 앱으로 열 파일 형식 고르기">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                     <FontIcon FontSize="14" Glyph="&#xE713;" />
                     <TextBlock Text="파일 연결" />

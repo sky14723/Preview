@@ -15,8 +15,8 @@
             HorizontalAlignment="Left"
             Background="Transparent"
             DefaultLabelPosition="Right"
-            IsDynamicOverflowEnabled="False"
-            OverflowButtonVisibility="Collapsed">
+            IsDynamicOverflowEnabled="True"
+            OverflowButtonVisibility="Auto">
             <AppBarButton x:Name="BackButton" Click="Back_Click" Label="목록으로" ToolTipService.ToolTip="목록으로 (Esc)">
                 <AppBarButton.Icon>
                     <FontIcon x:Name="BackGlyph" Glyph="&#xE72B;" />
