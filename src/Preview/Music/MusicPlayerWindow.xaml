@@ -205,6 +205,7 @@
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <Button Click="Mute_Click" Style="{StaticResource SmallIconButton}" ToolTipService.ToolTip="음소거 (M)">
                 <FontIcon x:Name="VolumeGlyph" FontSize="14" Glyph="&#xE767;" />
@@ -260,6 +261,13 @@
                 ToolTipService.ToolTip="재생 목록 (P)">
                 <FontIcon FontSize="14" Glyph="&#xEA37;" />
             </ToggleButton>
+            <Button
+                Grid.Column="6"
+                Click="More_Click"
+                Style="{StaticResource SmallIconButton}"
+                ToolTipService.ToolTip="설정">
+                <FontIcon FontSize="14" Glyph="&#xE712;" />
+            </Button>
         </Grid>
 
         <!-- Play list / lyrics -->
