@@ -58,7 +58,7 @@ public sealed partial class MusicPlayerWindow
         _detailsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         _detailsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-        _eqSide = AddSide("Eq", "이퀄라이저", EqToggle, 420, 300, Edge.Bottom, null, BuildEqualizerWindowContent);
+        _eqSide = AddSide("Eq", "이퀄라이저 · 음향 효과", EqToggle, 420, 440, Edge.Bottom, null, BuildEqualizerWindowContent);
         _listSide = AddSide("Playlist", "재생 목록", ListToggle, 420, 320, Edge.Bottom, _eqSide, () => null!);
         _lyricsSide = AddSide("Lyrics", "가사", LyricsToggle, 340, 300, Edge.Right, null, BuildLyricsContent);
         _infoSide = AddSide("Info", "곡 정보", InfoToggle, 340, 360, Edge.Bottom, _lyricsSide, BuildInfoContent);

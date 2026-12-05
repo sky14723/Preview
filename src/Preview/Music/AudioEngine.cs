@@ -14,7 +14,7 @@ namespace Preview.Music;
 /// volume flyout, lock screen) are driven by hand through an idle MediaPlayer's SMTC.
 /// All events are raised on the UI thread.
 /// </summary>
-internal sealed class AudioEngine : IDisposable
+internal sealed partial class AudioEngine : IDisposable
 {
     /// <summary>Center frequencies of the ten equalizer bands, in Hz.</summary>
     public static readonly float[] BandFrequencies = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
@@ -215,6 +215,7 @@ internal sealed class AudioEngine : IDisposable
 
         _graph = graph;
         _output = output.DeviceOutputNode;
+        CreateEffects(graph, output.DeviceOutputNode);
         for (int band = 0; band < BandFrequencies.Length; band++) ApplyBand(band);
         ApplyEqualizerSwitch();
         return true;
@@ -255,6 +256,7 @@ internal sealed class AudioEngine : IDisposable
         _graph = null;
         _output = null;
         _eq.Clear();
+        DropEffects();
     }
 
     private void DisposeInput()
@@ -264,7 +266,7 @@ internal sealed class AudioEngine : IDisposable
             _input = null;
             try
             {
-                if (_output is not null) input.RemoveOutgoingConnection(_output);
+                if (RouteTarget(routedToTap: _routedToTap) is { } target) input.RemoveOutgoingConnection(target);
                 input.Stop();
                 input.Dispose();
             }
@@ -322,7 +324,8 @@ internal sealed class AudioEngine : IDisposable
             }
 
             var input = result.Node;
-            input.AddOutgoingConnection(_output);
+            _routedToTap = NeedsProcessing && _tap is not null;
+            input.AddOutgoingConnection(RouteTarget(_routedToTap));
             input.MediaSourceCompleted += (sender, _) => _ui.TryEnqueue(() =>
             {
                 if (ReferenceEquals(sender, _input)) Ended?.Invoke();

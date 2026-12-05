@@ -42,6 +42,9 @@ public sealed partial class MusicPlayerWindow
 
             if (key?.GetValue("EqPreset") is string preset && preset.Length > 0) _eqPreset = preset;
             _player.EqualizerEnabled = key?.GetValue("EqOn") is int on && on != 0;
+            if (key?.GetValue("FxWide") is int wide) _player.Widen = Math.Clamp(wide, 0, 100) / 100.0;
+            if (key?.GetValue("FxRoom") is int room) _player.ReverbAmount = Math.Clamp(room, 0, 100) / 100.0;
+            if (key?.GetValue("FxHeadphones") is int cross) _player.Crossfeed = Math.Clamp(cross, 0, 100) / 100.0;
         }
         catch
         {
@@ -55,6 +58,9 @@ public sealed partial class MusicPlayerWindow
         key.SetValue("EqGains", string.Join(';', gains), RegistryValueKind.String);
         key.SetValue("EqPreset", _eqPreset, RegistryValueKind.String);
         key.SetValue("EqOn", _player.EqualizerEnabled ? 1 : 0, RegistryValueKind.DWord);
+        key.SetValue("FxWide", (int)Math.Round(_player.Widen * 100), RegistryValueKind.DWord);
+        key.SetValue("FxRoom", (int)Math.Round(_player.ReverbAmount * 100), RegistryValueKind.DWord);
+        key.SetValue("FxHeadphones", (int)Math.Round(_player.Crossfeed * 100), RegistryValueKind.DWord);
     }
 
     /// <summary>The equalizer's controls, shown in the equalizer window.</summary>
@@ -168,8 +174,54 @@ public sealed partial class MusicPlayerWindow
         panel.Children.Add(top);
         panel.Children.Add(grid);
         panel.Children.Add(new TextBlock { Text = "각 밴드 ±12dB", FontSize = 11, Opacity = 0.45, HorizontalAlignment = HorizontalAlignment.Right });
+        panel.Children.Add(BuildEffectsPanel());
 
         return panel;
+    }
+
+    /// <summary>Wide / room / headphones sliders under the equalizer.</summary>
+    private FrameworkElement BuildEffectsPanel()
+    {
+        var grid = new Grid { ColumnSpacing = 10, RowSpacing = 0, Margin = new Thickness(0, 6, 0, 0) };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(92) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34) });
+
+        var header = new TextBlock { Text = "음향 효과", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 2) };
+        Grid.SetColumnSpan(header, 3);
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        grid.Children.Add(header);
+
+        void AddRow(string label, string tip, Func<double> get, Action<double> set)
+        {
+            int row = grid.RowDefinitions.Count;
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var name = new TextBlock { Text = label, FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
+            ToolTipService.SetToolTip(name, tip);
+            var value = new TextBlock { FontSize = 11, Opacity = 0.7, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right };
+            var slider = new Slider { Minimum = 0, Maximum = 100, StepFrequency = 5, Value = Math.Round(get() * 100), IsThumbToolTipEnabled = false, VerticalAlignment = VerticalAlignment.Center };
+            ToolTipService.SetToolTip(slider, tip);
+            value.Text = slider.Value <= 0 ? "끔" : $"{slider.Value:0}";
+            slider.ValueChanged += (_, e) =>
+            {
+                set(e.NewValue / 100);
+                value.Text = e.NewValue <= 0 ? "끔" : $"{e.NewValue:0}";
+            };
+            slider.PointerCaptureLost += (_, _) => SaveSettings();
+            Grid.SetRow(name, row);
+            Grid.SetRow(slider, row);
+            Grid.SetColumn(slider, 1);
+            Grid.SetRow(value, row);
+            Grid.SetColumn(value, 2);
+            grid.Children.Add(name);
+            grid.Children.Add(slider);
+            grid.Children.Add(value);
+        }
+
+        AddRow("넓게", "스테레오를 좌우로 더 넓게 퍼지게 해요.", () => _player.Widen, v => _player.Widen = v);
+        AddRow("공간감", "방이나 홀에서 듣는 것처럼 잔향을 살짝 더해요.", () => _player.ReverbAmount, v => _player.ReverbAmount = v);
+        AddRow("헤드폰 보정", "헤드폰에서 좌우가 너무 갈라져 들리는 곡을 스피커처럼 자연스럽게 섞어 줘요.", () => _player.Crossfeed, v => _player.Crossfeed = v);
+        return grid;
     }
 
     private static string FormatDb(double db) => db == 0 ? "0" : db.ToString("+0.#;-0.#", CultureInfo.InvariantCulture);
