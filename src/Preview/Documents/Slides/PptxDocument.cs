@@ -824,6 +824,9 @@ public sealed class PptxDocument : IDisposable
     internal static double Num(XAttribute? a, double fallback = 0) =>
         a is not null && double.TryParse(a.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : fallback;
 
+    internal static double Num(string? s, double fallback = 0) =>
+        s is not null && double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : fallback;
+
     /// <summary>An EMU attribute in points.</summary>
     internal static double Emu(XAttribute? a, double fallbackEmu = 0) => Num(a, fallbackEmu) / EmuPerPoint;
 
