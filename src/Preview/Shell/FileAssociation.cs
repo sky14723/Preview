@@ -79,12 +79,12 @@ public static class FileAssociation
 
         using var classes = Registry.CurrentUser.CreateSubKey(ClassesKey);
         using var caps = Registry.CurrentUser.CreateSubKey(CapabilitiesKey);
-        caps.SetValue("ApplicationName", AppName);
+        caps.SetValue("ApplicationName", AppInfo.DisplayName);
         caps.SetValue("ApplicationDescription", "이미지, PDF, 문서를 빠르게 보는 미리보기 앱");
         using var assoc = caps.CreateSubKey("FileAssociations");
 
         using var app = Registry.CurrentUser.CreateSubKey(ApplicationKey);
-        app.SetValue("FriendlyAppName", AppName);
+        app.SetValue("FriendlyAppName", AppInfo.DisplayName);
         using (var appCmd = app.CreateSubKey(@"shell\open\command")) appCmd.SetValue(null, OpenCommand);
         using var supported = app.CreateSubKey("SupportedTypes");
 

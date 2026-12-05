@@ -26,7 +26,7 @@ internal static partial class CrashLog
     {
         try
         {
-            MessageBox(0, $"예상하지 못한 오류가 났어요. 앱은 계속 쓸 수 있어요.\n\n{ex.Message}\n\n기록: {FilePath}", "Preview", 0x30);
+            MessageBox(0, $"예상하지 못한 오류가 났어요. 앱은 계속 쓸 수 있어요.\n\n{ex.Message}\n\n기록: {FilePath}", AppInfo.DisplayName, 0x30);
             return true;
         }
         catch (Exception)

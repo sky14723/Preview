@@ -25,7 +25,12 @@
     <!-- Native AOT: fast startup, no JIT, smaller memory footprint -->
     <PublishAot>true</PublishAot>
     <PublishTrimmed>true</PublishTrimmed>
+    <ApplicationIcon>Assets\Preview.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Content Include="Assets\Preview.ico" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 
   <ItemGroup>
     <!-- Only the WinUI component, not the full metapackage (AI/ML/Widgets are not needed) -->

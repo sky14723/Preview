@@ -18,7 +18,7 @@ namespace Preview;
 
 public sealed partial class MainWindow : Window
 {
-    private const string AppName = "Preview";
+    private static readonly string AppName = AppInfo.DisplayName;
 
     private readonly FolderNavigator _nav = new();
     private readonly ImageCache _cache = new();
@@ -37,6 +37,7 @@ public sealed partial class MainWindow : Window
         InitializeComponent();
         _viewerWindow = viewerWindow;
         Title = AppName;
+        if (File.Exists(AppInfo.IconPath)) AppWindow.SetIcon(AppInfo.IconPath);
         AppWindow.Resize(viewerWindow ? new Windows.Graphics.SizeInt32(1200, 820) : new Windows.Graphics.SizeInt32(1280, 860));
 
         if (viewerWindow)
