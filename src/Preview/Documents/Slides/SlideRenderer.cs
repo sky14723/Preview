@@ -10,7 +10,7 @@ using Windows.UI;
 namespace Preview.Documents.Slides;
 
 /// <summary>Decoded pictures of one document, shared by the big view and the thumbnails.</summary>
-public sealed class SlideImageCache(PptxDocument doc) : IDisposable
+public sealed class SlideImageCache(IPagedSource doc) : IDisposable
 {
     private readonly Dictionary<string, CanvasBitmap?> _bitmaps = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, Task> _pending = new(StringComparer.OrdinalIgnoreCase);
@@ -523,7 +523,7 @@ public static class SlideRenderer
                     var rect = new Rect(colX[c], rowY[r], colX[c2] - colX[c], rowY[r2] - rowY[r]);
                     if (cell.Fill is { } fill) FillRect(ds, rect, fill, images);
                     else gridColor = Color.FromArgb(255, 160, 160, 160);
-                    ds.DrawRectangle(rect, gridColor, 1);
+                    ds.DrawRectangle(rect, table.BorderColor ?? gridColor, table.BorderColor is null ? 1 : 0.5f);
                     if (cell.Text is { IsEmpty: false } text)
                     {
                         using (ds.CreateLayer(1, rect)) DrawText(ds, text, rect);
@@ -537,7 +537,7 @@ public static class SlideRenderer
 
     // ---- Text -------------------------------------------------------------------
 
-    private static double MeasureText(CanvasDrawingSession ds, TextBody body, double boxWidth)
+    internal static double MeasureText(ICanvasResourceCreator ds, TextBody body, double boxWidth)
     {
         double total = 0;
         foreach (var p in body.Paragraphs)
@@ -620,10 +620,10 @@ public static class SlideRenderer
         }
     }
 
-    private static double ParagraphHeight(CanvasTextLayout? layout, TextParagraph p) =>
+    internal static double ParagraphHeight(CanvasTextLayout? layout, TextParagraph p) =>
         layout is null ? p.EmptySize * 1.2 * p.LineSpacing : layout.LayoutBounds.Height;
 
-    private static CanvasTextLayout? CreateLayout(ICanvasResourceCreator rc, TextParagraph p, double width, bool wrap)
+    internal static CanvasTextLayout? CreateLayout(ICanvasResourceCreator rc, TextParagraph p, double width, bool wrap)
     {
         var sb = new System.Text.StringBuilder();
         var spans = new List<(int Start, int Length, TextRun Run)>();

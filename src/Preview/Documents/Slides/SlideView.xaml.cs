@@ -18,11 +18,32 @@ namespace Preview.Documents.Slides;
 public sealed partial class SlideView : UserControl
 {
     public static bool CanOpen(string path) =>
-        Path.GetExtension(path).ToLowerInvariant() is ".pptx" or ".pptm" or ".ppsx" or ".potx";
+        Path.GetExtension(path).ToLowerInvariant() is ".pptx" or ".pptm" or ".ppsx" or ".potx"
+        || Paged.DocxReader.CanOpen(path) || Paged.HwpxReader.CanOpen(path);
+
+    private static bool IsSlides(string path) => Path.GetExtension(path).ToLowerInvariant() is ".pptx" or ".pptm" or ".ppsx" or ".potx";
+
+    /// <summary>Slides are read as-is; Word and Hangul documents are laid out into pages first.</summary>
+    private static IPagedSource OpenSource(string path)
+    {
+        if (IsSlides(path)) return PptxDocument.Open(path);
+
+        var (flow, zip) = Paged.DocxReader.CanOpen(path) ? Paged.DocxReader.Read(path) : Paged.HwpxReader.Read(path);
+        try
+        {
+            var pages = Paged.Paginator.Paginate(flow, CanvasDevice.GetSharedDevice());
+            return new Paged.PagedDocument(flow, pages, part => Paged.DocxReader.ReadMedia(zip, part), zip);
+        }
+        catch
+        {
+            zip.Dispose();
+            throw;
+        }
+    }
 
     private const double ThumbWidth = 150;
 
-    private PptxDocument? _doc;
+    private IPagedSource? _doc;
     private SlideImageCache? _images;
     private ObservableCollection<PdfThumbItem> _thumbs = [];
     private string? _path;
@@ -56,14 +77,23 @@ public sealed partial class SlideView : UserControl
         int token = ++_openToken;
         _path = path;
         StatusFile.Text = path;
-        Message.Text = "불러오는 중…";
+        Message.Text = IsSlides(path) ? "불러오는 중…" : "쪽을 나누는 중…";
+        string unit = IsSlides(path) ? "슬라이드" : "쪽";
+        ThumbToggle.Label = $"{unit} 목록";
+        PrevButton.Label = $"이전 {unit}";
+        NextButton.Label = $"다음 {unit}";
+        ToolTipService.SetToolTip(PrevButton, $"이전 {unit} (←)");
+        ToolTipService.SetToolTip(NextButton, $"다음 {unit} (→)");
+        StatusNote.Text = IsSlides(path)
+            ? "앱에서 직접 그린 화면 · 일부 효과는 빠질 수 있어요"
+            : "앱에서 직접 쪽을 나눈 화면 · 쪽 나눔과 모양이 원본과 조금 다를 수 있어요";
 
-        PptxDocument doc;
+        IPagedSource doc;
         try
         {
             doc = await Task.Run(() =>
             {
-                var d = PptxDocument.Open(path);
+                IPagedSource d = OpenSource(path);
                 if (d.SlideCount > 0) d.GetSlide(0);
                 return d;
             });

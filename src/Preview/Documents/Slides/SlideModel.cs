@@ -107,6 +107,9 @@ public sealed class PictureElement : SlideElement
 
 public sealed class TableElement : SlideElement
 {
+    /// <summary>Grid line color for every cell; null uses the slide-table defaults.</summary>
+    public Color? BorderColor { get; init; }
+
     public List<double> Columns { get; init; } = [];
 
     public List<TableRow> Rows { get; } = [];
@@ -194,6 +197,22 @@ public sealed class TextParagraph
     public double EmptySize { get; set; } = 18;
 
     public List<TextRun> Runs { get; } = [];
+
+    /// <summary>Same paragraph settings, no text.</summary>
+    public TextParagraph CloneEmpty() => new()
+    {
+        Align = Align,
+        MarginLeft = MarginLeft,
+        Indent = Indent,
+        SpaceBefore = SpaceBefore,
+        SpaceAfter = SpaceAfter,
+        LineSpacing = LineSpacing,
+        Bullet = Bullet,
+        BulletColor = BulletColor,
+        BulletSize = BulletSize,
+        BulletFont = BulletFont,
+        EmptySize = EmptySize,
+    };
 }
 
 public sealed class TextRun
@@ -218,6 +237,20 @@ public sealed class TextRun
 
     /// <summary>Superscript (&gt;0) or subscript (&lt;0) shift as a share of the font size.</summary>
     public double Baseline { get; init; }
+
+    public TextRun WithText(string text) => new()
+    {
+        Text = text,
+        Size = Size,
+        Bold = Bold,
+        Italic = Italic,
+        Underline = Underline,
+        Strike = Strike,
+        Color = Color,
+        FontFamily = FontFamily,
+        EastAsianFontFamily = EastAsianFontFamily,
+        Baseline = Baseline,
+    };
 }
 
 /// <summary>Theme colors and fonts, plus the master's color mapping (tx1 → dk1 and so on).</summary>

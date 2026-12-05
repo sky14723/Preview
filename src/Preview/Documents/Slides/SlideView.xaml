@@ -31,7 +31,7 @@
                 </AppBarButton.Icon>
             </AppBarButton>
             <AppBarSeparator />
-            <AppBarButton Click="Prev_Click" Label="이전 슬라이드" ToolTipService.ToolTip="이전 슬라이드 (←)">
+            <AppBarButton x:Name="PrevButton" Click="Prev_Click" Label="이전 슬라이드" ToolTipService.ToolTip="이전 슬라이드 (←)">
                 <AppBarButton.Icon>
                     <FontIcon Glyph="&#xE76B;" />
                 </AppBarButton.Icon>
@@ -39,7 +39,7 @@
             <AppBarElementContainer VerticalContentAlignment="Center">
                 <TextBlock x:Name="PageText" Margin="8,0" VerticalAlignment="Center" />
             </AppBarElementContainer>
-            <AppBarButton Click="Next_Click" Label="다음 슬라이드" ToolTipService.ToolTip="다음 슬라이드 (→)">
+            <AppBarButton x:Name="NextButton" Click="Next_Click" Label="다음 슬라이드" ToolTipService.ToolTip="다음 슬라이드 (→)">
                 <AppBarButton.Icon>
                     <FontIcon Glyph="&#xE76C;" />
                 </AppBarButton.Icon>
@@ -55,7 +55,7 @@
                     <FontIcon Glyph="&#xE8FD;" />
                 </AppBarToggleButton.Icon>
             </AppBarToggleButton>
-            <AppBarButton Click="WindowsPreview_Click" Label="Windows 미리보기로 보기" ToolTipService.ToolTip="PowerPoint가 설치한 Windows 미리보기로 보기 (원본과 더 비슷해요)">
+            <AppBarButton Click="WindowsPreview_Click" Label="Windows 미리보기로 보기" ToolTipService.ToolTip="Office·한컴이 설치한 Windows 미리보기로 보기 (원본과 더 비슷해요)">
                 <AppBarButton.Icon>
                     <FontIcon Glyph="&#xE8A1;" />
                 </AppBarButton.Icon>
@@ -139,7 +139,7 @@
                 </Style>
             </Grid.Resources>
             <TextBlock x:Name="StatusFile" Grid.Column="0" TextTrimming="CharacterEllipsis" />
-            <TextBlock Grid.Column="1" Text="앱에서 직접 그린 화면 · 일부 효과는 빠질 수 있어요" />
+            <TextBlock x:Name="StatusNote" Grid.Column="1" />
         </Grid>
     </Grid>
 </UserControl>

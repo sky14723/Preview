@@ -12,7 +12,7 @@ namespace Preview.Documents.Slides;
 /// layout, master and theme. Units are points (1/72 inch).
 /// Charts, SmartArt, effects and animations are left out.
 /// </summary>
-public sealed class PptxDocument : IDisposable
+public sealed class PptxDocument : IPagedSource
 {
     internal static readonly XNamespace A = "http://schemas.openxmlformats.org/drawingml/2006/main";
     internal static readonly XNamespace P = "http://schemas.openxmlformats.org/presentationml/2006/main";
