@@ -226,7 +226,7 @@ public sealed partial class MusicPlayerWindow : Window
             double scale = Root.XamlRoot?.RasterizationScale ?? 1;
             if (scale <= 0) scale = 1;
             TitleLeftInset.Width = new GridLength(Math.Max(0, AppWindow.TitleBar.LeftInset / scale));
-            TitleRightInset.Width = new GridLength(Math.Max(100, AppWindow.TitleBar.RightInset / scale + 4));
+            TitleRightInset.Width = new GridLength(Math.Max(0, AppWindow.TitleBar.RightInset / scale) + 4);
         }
         catch
         {
@@ -740,10 +740,11 @@ public sealed partial class MusicPlayerWindow : Window
         {
             if (AppWindow.Presenter is OverlappedPresenter p)
             {
-                // Windows only hides the maximize button when minimize is off too,
-                // so the system shows just X and our title bar has its own minimize button.
+                // No system caption buttons at all (a non-maximizable window still shows a grey
+                // maximize button); the title bar draws its own minimize and close buttons.
                 p.IsMaximizable = false;
-                p.IsMinimizable = false;
+                p.IsMinimizable = true;
+                p.SetBorderAndTitleBar(true, false);
                 if (p.State == OverlappedPresenterState.Maximized) p.Restore();
                 p.PreferredMaximumHeight = null;
                 p.PreferredMinimumHeight = height;
@@ -1064,41 +1065,70 @@ public sealed partial class MusicPlayerWindow : Window
 
     // ---- Close button: exit or keep playing in the tray -------------------------------
 
-    private async void AppWindow_Closing(AppWindow sender, AppWindowClosingEventArgs args)
+    private void AppWindow_Closing(AppWindow sender, AppWindowClosingEventArgs args)
     {
         if (_exiting) return;
+        args.Cancel = true;
+        _ = HandleCloseRequestAsync();
+    }
 
-        var action = _closeAction;
-        if (action == CloseAction.Ask)
+    private void CloseButton_Click(object sender, RoutedEventArgs e) => _ = HandleCloseRequestAsync();
+
+    /// <summary>X (ours or Alt+F4): exit or hide to the tray, asking the first time.</summary>
+    private async Task HandleCloseRequestAsync()
+    {
+        try
         {
-            args.Cancel = true;
-            if (_askingClose) return;
-            _askingClose = true;
-            try
+            var action = _closeAction;
+            if (action == CloseAction.Ask)
             {
-                action = await AskCloseActionAsync();
-            }
-            finally
-            {
-                _askingClose = false;
+                if (_askingClose) return;
+                _askingClose = true;
+                try
+                {
+                    action = await AskCloseActionAsync();
+                }
+                finally
+                {
+                    _askingClose = false;
+                }
+
+                if (action == CloseAction.Ask) return; // cancelled
+                _closeAction = action;
+                SaveSettings();
             }
 
-            if (action == CloseAction.Ask) return; // cancelled
-            _closeAction = action;
-            SaveSettings();
-            if (action == CloseAction.Exit)
-            {
-                ExitPlayer();
-                return;
-            }
+            if (action == CloseAction.Tray) HideToTray();
+            else ExitPlayer();
         }
-
-        if (action == CloseAction.Tray)
+        catch (Exception ex)
         {
-            args.Cancel = true;
-            HideToTray();
+            Diagnostics.Write($"music close: {ex}");
+            ExitPlayer();
         }
     }
+
+    // Dragging by the title also works without a system title bar.
+    private void TitleDrag_PointerPressed(object sender, PointerRoutedEventArgs e)
+    {
+        try
+        {
+            if (!e.GetCurrentPoint(TitleDrag).Properties.IsLeftButtonPressed) return;
+            nint hwnd = Microsoft.UI.Win32Interop.GetWindowFromWindowId(AppWindow.Id);
+            ReleaseCapture();
+            SendMessage(hwnd, 0x00A1 /* WM_NCLBUTTONDOWN */, 2 /* HTCAPTION */, 0);
+        }
+        catch
+        {
+        }
+    }
+
+    [System.Runtime.InteropServices.LibraryImport("user32.dll")]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static partial bool ReleaseCapture();
+
+    [System.Runtime.InteropServices.LibraryImport("user32.dll", EntryPoint = "SendMessageW")]
+    private static partial nint SendMessage(nint hwnd, uint msg, nint wParam, nint lParam);
 
     private async Task<CloseAction> AskCloseActionAsync()
     {

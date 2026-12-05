@@ -44,9 +44,9 @@
                 <ColumnDefinition x:Name="TitleLeftInset" Width="0" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
-                <ColumnDefinition x:Name="TitleRightInset" Width="140" />
+                <ColumnDefinition x:Name="TitleRightInset" Width="4" />
             </Grid.ColumnDefinitions>
-            <Grid x:Name="TitleDrag" Grid.Column="1" Background="Transparent" ColumnSpacing="8">
+            <Grid x:Name="TitleDrag" Grid.Column="1" Background="Transparent" ColumnSpacing="8" PointerPressed="TitleDrag_PointerPressed">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
@@ -101,6 +101,18 @@
                     ToolTipService.ToolTip="항상 위에 (T)">
                     <FontIcon FontSize="13" Glyph="&#xE718;" />
                 </ToggleButton>
+                <Button
+                    x:Name="CloseButton"
+                    Width="40"
+                    Height="28"
+                    Padding="0"
+                    VerticalAlignment="Center"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    Click="CloseButton_Click"
+                    ToolTipService.ToolTip="닫기">
+                    <FontIcon FontSize="11" Glyph="&#xE8BB;" />
+                </Button>
             </StackPanel>
         </Grid>
 
