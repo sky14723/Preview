@@ -720,6 +720,18 @@ public sealed partial class MusicPlayerWindow : Window
         UpdatePosition();
     }
 
+    private void Minimize_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (AppWindow.Presenter is OverlappedPresenter p) p.Minimize();
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.Write($"minimize: {ex.Message}");
+        }
+    }
+
     /// <summary>The player can't be maximized and its height is fixed; only the width changes.</summary>
     private void ApplyPlayerSize()
     {
@@ -728,7 +740,10 @@ public sealed partial class MusicPlayerWindow : Window
         {
             if (AppWindow.Presenter is OverlappedPresenter p)
             {
+                // Windows only hides the maximize button when minimize is off too,
+                // so the system shows just X and our title bar has its own minimize button.
                 p.IsMaximizable = false;
+                p.IsMinimizable = false;
                 if (p.State == OverlappedPresenterState.Maximized) p.Restore();
                 p.PreferredMaximumHeight = null;
                 p.PreferredMinimumHeight = height;

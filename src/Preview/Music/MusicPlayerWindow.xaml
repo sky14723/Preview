@@ -66,6 +66,17 @@
                     TextTrimming="CharacterEllipsis" />
             </Grid>
             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2">
+                <Button
+                    Width="32"
+                    Height="28"
+                    Padding="0"
+                    VerticalAlignment="Center"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    Click="Minimize_Click"
+                    ToolTipService.ToolTip="최소화">
+                    <FontIcon FontSize="11" Glyph="&#xE921;" />
+                </Button>
                 <ToggleButton
                     x:Name="MiniToggle"
                     Width="32"
