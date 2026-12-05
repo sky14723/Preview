@@ -121,9 +121,15 @@ public sealed partial class MusicPlayerWindow : Window
         }
 
         // Title, artist and album stay on one line and scroll sideways when they don't fit.
-        Marquee.Attach(TrackTitle);
-        Marquee.Attach(TrackArtist);
-        Marquee.Attach(TrackAlbum);
+        bool marquees = false;
+        Root.Loaded += (_, _) =>
+        {
+            if (marquees) return;
+            marquees = true;
+            Marquee.Attach(TrackTitle);
+            Marquee.Attach(TrackArtist);
+            Marquee.Attach(TrackAlbum);
+        };
 
         TitleDrag.Loaded += (_, _) => UpdateTitleBarInsets();
         Root.SizeChanged += (_, _) => UpdateTitleBarInsets();

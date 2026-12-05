@@ -23,10 +23,9 @@ internal sealed class Marquee
     private Storyboard? _story;
     private double _lastText = -1, _lastHost = -1;
 
-    private Marquee(TextBlock text)
+    private Marquee(TextBlock text, Panel parent)
     {
         _text = text;
-        var parent = (Panel)text.Parent;
         int index = parent.Children.IndexOf(text);
         parent.Children.RemoveAt(index);
 
@@ -74,9 +73,42 @@ internal sealed class Marquee
         _host.Height = text.FontSize * 1.4;
     }
 
-    public static Marquee Attach(TextBlock text) => new(text);
+    /// <summary>
+    /// Call once the window's content is loaded (the element's parent isn't known before that).
+    /// Never throws: if anything is off, the text just stays as it was.
+    /// </summary>
+    public static void Attach(TextBlock text)
+    {
+        try
+        {
+            var parent = (text.Parent ?? VisualTreeHelper.GetParent(text)) as Panel;
+            if (parent is null || parent.Children.IndexOf(text) < 0)
+            {
+                Diagnostics.Write("marquee: no panel parent");
+                return;
+            }
+
+            _ = new Marquee(text, parent);
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.Write($"marquee: {ex}");
+        }
+    }
 
     private void Update()
+    {
+        try
+        {
+            UpdateCore();
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.Write($"marquee update: {ex}");
+        }
+    }
+
+    private void UpdateCore()
     {
         double hostWidth = _host.ActualWidth;
         double textWidth = _text.ActualWidth;
