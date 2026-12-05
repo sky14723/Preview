@@ -32,7 +32,7 @@ public sealed partial class FileBrowserView
 
     private void InitializeViews()
     {
-        foreach (var list in new ListViewBase[] { IconView, DetailsView })
+        foreach (var list in AllLists)
         {
             // handledEventsToo: the list's ScrollViewer and items handle these first.
             list.AddHandler(PointerWheelChangedEvent, new PointerEventHandler(Items_PointerWheelChanged), true);
@@ -89,30 +89,19 @@ public sealed partial class FileBrowserView
         var previousList = ActiveList;
         _mode = mode;
 
-        bool listView = mode is BrowserViewMode.Details or BrowserViewMode.Content;
-        IconView.Visibility = listView ? Visibility.Collapsed : Visibility.Visible;
-        DetailsPanel.Visibility = listView ? Visibility.Visible : Visibility.Collapsed;
-        DetailsHeader.Visibility = mode == BrowserViewMode.Details ? Visibility.Visible : Visibility.Collapsed;
-
-        if (listView)
+        // Each view has its own list control with its template set in XAML; switch which one shows.
+        var active = ListFor(mode);
+        foreach (var list in AllLists)
         {
-            DetailsView.ItemTemplate = (DataTemplate)Resources[mode == BrowserViewMode.Details ? "DetailsTemplate" : "ContentTemplate"];
+            if (ReferenceEquals(list, DetailsView)) continue;
+            list.Visibility = ReferenceEquals(list, active) ? Visibility.Visible : Visibility.Collapsed;
         }
-        else
+
+        DetailsPanel.Visibility = mode == BrowserViewMode.Details ? Visibility.Visible : Visibility.Collapsed;
+        if (!ReferenceEquals(previousList, active))
         {
-            bool columns = mode == BrowserViewMode.List;
-            ViewLayout.Current.RowWidth = columns ? 260 : 220;
-            IconView.ItemTemplate = (DataTemplate)Resources[mode switch
-            {
-                BrowserViewMode.Small or BrowserViewMode.List => "RowTemplate",
-                BrowserViewMode.Tiles => "TileTemplate",
-                _ => "IconTemplate",
-            }];
-            IconView.ItemsPanel = (ItemsPanelTemplate)Resources[columns ? "ColumnsPanel" : "RowsPanel"];
-            ScrollViewer.SetHorizontalScrollMode(IconView, columns ? ScrollMode.Enabled : ScrollMode.Disabled);
-            ScrollViewer.SetHorizontalScrollBarVisibility(IconView, columns ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled);
-            ScrollViewer.SetVerticalScrollMode(IconView, columns ? ScrollMode.Disabled : ScrollMode.Enabled);
-            ScrollViewer.SetVerticalScrollBarVisibility(IconView, columns ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto);
+            previousList.ItemsSource = null;
+            active.ItemsSource = _items;
         }
 
         foreach (var item in ViewMenu.Items.OfType<RadioMenuFlyoutItem>())
@@ -126,6 +115,7 @@ public sealed partial class FileBrowserView
         }
 
         RefreshThumbnails();
+        SyncSizeSlider();
         if (save) SaveViewSettings();
     }
 
@@ -227,6 +217,7 @@ public sealed partial class FileBrowserView
         else
         {
             RefreshThumbnails();
+            SyncSizeSlider();
             SaveViewSettings();
         }
     }
@@ -315,7 +306,6 @@ public sealed partial class FileBrowserView
     private void Items_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (!ReferenceEquals(sender, ActiveList)) return;
-        int selected = ActiveList.SelectedItems.Count;
-        StatusText.Text = selected > 1 ? $"항목 {_items.Count:N0}개 중 {selected:N0}개 선택" : $"항목 {_items.Count:N0}개";
+        UpdateSelectionInfo();
     }
 }

@@ -24,6 +24,27 @@
                 </AppBarButton.Icon>
             </AppBarButton>
             <AppBarSeparator />
+            <AppBarToggleButton x:Name="EditToggle" Click="Edit_Click" Label="편집" ToolTipService.ToolTip="편집 (Ctrl+E)">
+                <AppBarToggleButton.Icon>
+                    <FontIcon Glyph="&#xE70F;" />
+                </AppBarToggleButton.Icon>
+            </AppBarToggleButton>
+            <AppBarButton x:Name="SaveButton" Click="Save_Click" Label="저장" ToolTipService.ToolTip="저장 (Ctrl+S)" Visibility="Collapsed">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE74E;" />
+                </AppBarButton.Icon>
+            </AppBarButton>
+            <AppBarToggleButton x:Name="SourceToggle" Click="Source_Click" Label="원문 보기" ToolTipService.ToolTip="서식 없이 원문 그대로 보기" Visibility="Collapsed">
+                <AppBarToggleButton.Icon>
+                    <FontIcon Glyph="&#xE943;" />
+                </AppBarToggleButton.Icon>
+            </AppBarToggleButton>
+            <AppBarButton x:Name="OpenInAppButton" Click="OpenInApp_Click" Label="기본 앱으로 열기" ToolTipService.ToolTip="Windows 기본 앱으로 열기">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE8A7;" />
+                </AppBarButton.Icon>
+            </AppBarButton>
+            <AppBarSeparator />
             <AppBarToggleButton
                 x:Name="WrapToggle"
                 Click="Wrap_Click"
@@ -60,11 +81,23 @@
             IsTextPredictionEnabled="False"
             ScrollViewer.HorizontalScrollBarVisibility="Auto"
             ScrollViewer.VerticalScrollBarVisibility="Auto"
+            TextChanged="Editor_TextChanged"
             TextWrapping="Wrap" />
+
+        <!-- Formatted view: Markdown as a document, XML/JSON with colors and indentation. -->
+        <ScrollViewer
+            x:Name="RichScroller"
+            Grid.Row="1"
+            Padding="24,16"
+            HorizontalScrollBarVisibility="Auto"
+            HorizontalScrollMode="Auto"
+            IsTabStop="True"
+            Visibility="Collapsed" />
 
         <Grid x:Name="StatusBar" Grid.Row="2" Padding="12,4" ColumnSpacing="20">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
@@ -79,6 +112,7 @@
             <TextBlock x:Name="StatusNote" Grid.Column="1" />
             <TextBlock x:Name="StatusEncoding" Grid.Column="2" />
             <TextBlock x:Name="StatusSize" Grid.Column="3" />
+            <TextBlock x:Name="StatusType" Grid.Column="4" />
         </Grid>
     </Grid>
 </UserControl>

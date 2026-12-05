@@ -22,4 +22,8 @@
     <StackTraceSupport>false</StackTraceSupport>
   </PropertyGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Preview\ErrorDialog.cs" Link="ErrorDialog.cs" />
+  </ItemGroup>
+
 </Project>

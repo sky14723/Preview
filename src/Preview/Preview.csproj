@@ -34,6 +34,7 @@
 
   <ItemGroup>
     <Content Include="Assets\*.ico" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\Preview.png" CopyToOutputDirectory="PreserveNewest" />
     <!-- 7-Zip command line (LGPL), fetched by build/fetch-7za.ps1 into third_party\7za\<rid>. -->
     <Content Include="..\..\third_party\7za\$(RuntimeIdentifier)\7za.exe" Link="7za.exe" CopyToOutputDirectory="PreserveNewest" Condition="'$(RuntimeIdentifier)' != '' And Exists('..\..\third_party\7za\$(RuntimeIdentifier)\7za.exe')" />
     <Content Include="..\..\third_party\7za\License.txt" Link="7-Zip-License.txt" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\third_party\7za\License.txt')" />
@@ -46,6 +47,7 @@
     <PackageReference Include="Microsoft.Graphics.Win2D" Version="1.4.0" />
     <PackageReference Include="SharpCompress" Version="1.0.0" />
     <PackageReference Include="HtmlAgilityPack" Version="1.13.1" />
+    <PackageReference Include="Markdig" Version="1.6.0" />
     <!-- PDFium (PDF engine used by Chrome), prebuilt by bblanchon/pdfium-binaries -->
     <PackageReference Include="bblanchon.PDFium.Win32" Version="160.0.8193" />
   </ItemGroup>
@@ -56,6 +58,14 @@
   -->
   <Target Name="TrimLanguageFolders" AfterTargets="Publish" Condition="'$(OS)' == 'Windows_NT'">
     <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -Command &quot;Get-ChildItem -Directory -LiteralPath '$(PublishDir.TrimEnd('\'))' | Where-Object { $_.Name -match '^[a-z]{2,3}(-[A-Za-z0-9]+)+$' -and $_.Name -notin @('en-US','ko-KR') } | Remove-Item -Recurse -Force&quot;" />
+  </Target>
+
+  <!-- .winmd files are build-time metadata only; the app doesn't read them at run time. -->
+  <Target Name="RemoveWinmdFromPublish" AfterTargets="Publish">
+    <ItemGroup>
+      <_PublishedWinmd Include="$(PublishDir)**\*.winmd" />
+    </ItemGroup>
+    <Delete Files="@(_PublishedWinmd)" />
   </Target>
 
 </Project>

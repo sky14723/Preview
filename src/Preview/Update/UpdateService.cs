@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -19,7 +18,24 @@ public static class UpdateService
     private const string SettingsKey = @"Software\Preview\Update";
     private const string UpdaterName = "PreviewUpdater.exe";
 
-    public static Version Current { get; } = Normalize(typeof(UpdateService).Assembly.GetName().Version ?? new Version(0, 0, 0));
+    public static Version Current { get; } = ReadVersion();
+
+    private static Version ReadVersion()
+    {
+        try
+        {
+            if (Environment.ProcessPath is { } exe && System.Diagnostics.FileVersionInfo.GetVersionInfo(exe) is { } info
+                && Version.TryParse($"{info.FileMajorPart}.{info.FileMinorPart}.{info.FileBuildPart}", out var v) && v > new Version(0, 0, 0))
+            {
+                return v;
+            }
+        }
+        catch
+        {
+        }
+
+        return new Version(0, 0, 0);
+    }
 
     public static string CurrentText => Current.ToString(3);
 
@@ -37,30 +53,66 @@ public static class UpdateService
         return client;
     }
 
+    public sealed record CheckResult(UpdateInfo? Update, Version? Latest, string? Error);
+
     /// <summary>The newer version, or null if this one is current or the check failed.</summary>
-    public static async Task<UpdateInfo?> CheckAsync(CancellationToken token = default)
+    public static async Task<UpdateInfo?> CheckAsync(CancellationToken token = default) => (await CheckDetailedAsync(token)).Update;
+
+    /// <summary>Like <see cref="CheckAsync"/>, but also says what the latest version is and why a check failed.</summary>
+    public static async Task<CheckResult> CheckDetailedAsync(CancellationToken token = default)
     {
         try
         {
             using var client = CreateClient(TimeSpan.FromSeconds(8));
-            await using var stream = await client.GetStreamAsync($"{ManifestUrl}?t={DateTime.UtcNow.Ticks / TimeSpan.TicksPerMinute}", token);
+            using var response = await client.GetAsync($"{ManifestUrl}?t={DateTime.UtcNow.Ticks / TimeSpan.TicksPerMinute}", token);
+            if (response.StatusCode == System.Net.HttpStatusCode.NotFound) return new CheckResult(null, null, null); // nothing released yet
+            response.EnsureSuccessStatusCode();
+            await using var stream = await response.Content.ReadAsStreamAsync(token);
             using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: token);
             var root = doc.RootElement;
-            if (!Version.TryParse(root.GetProperty("version").GetString(), out var version)) return null;
+            if (!Version.TryParse(root.GetProperty("version").GetString(), out var version)) return new CheckResult(null, null, "버전 정보가 올바르지 않아요");
             version = Normalize(version);
-            if (version <= Current) return null;
-            if (!root.TryGetProperty("files", out var files) || !files.TryGetProperty(Rid, out var file)) return null;
+            if (version <= Current) return new CheckResult(null, version, null);
+            if (!root.TryGetProperty("files", out var files) || !files.TryGetProperty(Rid, out var file)) return new CheckResult(null, version, null);
             string? url = file.GetProperty("url").GetString();
             string? sha = file.GetProperty("sha256").GetString();
             long size = file.TryGetProperty("size", out var s) ? s.GetInt64() : 0;
-            if (url is null || sha is null || !Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps) return null;
+            if (url is null || sha is null || !Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps) return new CheckResult(null, version, "업데이트 주소가 올바르지 않아요");
             string notes = root.TryGetProperty("notes", out var n) ? n.GetString() ?? string.Empty : string.Empty;
-            return new UpdateInfo(version, notes, uri, sha.Trim().ToLowerInvariant(), size);
+            return new CheckResult(new UpdateInfo(version, notes, uri, sha.Trim().ToLowerInvariant(), size), version, null);
         }
         catch (Exception ex)
         {
             Diagnostics.Write($"update check: {ex.Message}");
-            return null;
+            return new CheckResult(null, null, ex is TaskCanceledException ? "응답 시간 초과" : ex.Message);
+        }
+    }
+
+    /// <summary>"실행할 때 자동으로 확인" in the update window. On by default.</summary>
+    public static bool AutoCheck
+    {
+        get
+        {
+            try
+            {
+                using var key = Registry.CurrentUser.OpenSubKey(SettingsKey);
+                return key?.GetValue("AutoCheck") is not int v || v != 0;
+            }
+            catch
+            {
+                return true;
+            }
+        }
+        set
+        {
+            try
+            {
+                using var key = Registry.CurrentUser.CreateSubKey(SettingsKey);
+                key.SetValue("AutoCheck", value ? 1 : 0, RegistryValueKind.DWord);
+            }
+            catch
+            {
+            }
         }
     }
 

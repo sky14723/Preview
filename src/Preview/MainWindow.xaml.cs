@@ -18,6 +18,8 @@ namespace Preview;
 
 public sealed partial class MainWindow : Window
 {
+    private bool _closeConfirmed;
+
     private static readonly string AppName = AppInfo.DisplayName;
 
     private readonly FolderNavigator _nav = new();
@@ -65,7 +67,23 @@ public sealed partial class MainWindow : Window
         ThumbList.ItemsSource = _thumbs;
         Viewer.ZoomChanged += (_, _) => UpdateStatus();
         Browser.FileOpenRequested += (_, path) => OpenInNewWindow(path);
+        Browser.EditRequested += (_, path) =>
+        {
+            if (!App.LaunchViewerProcess(path, edit: true)) _ = OpenForEditAsync(path);
+        };
         Browser.OwnerWindow = Microsoft.UI.Win32Interop.GetWindowFromWindowId(AppWindow.Id);
+        TextViewer.OwnerWindow = Browser.OwnerWindow;
+        // Unsaved text edits: ask before the window closes.
+        AppWindow.Closing += async (_, args) =>
+        {
+            if (_closeConfirmed || TextViewer.Visibility != Visibility.Visible || !TextViewer.HasUnsavedChanges) return;
+            args.Cancel = true;
+            if (await TextViewer.ConfirmLeaveAsync())
+            {
+                _closeConfirmed = true;
+                Close();
+            }
+        };
         Activated += OnActivated;
         PdfViewer.BackRequested += (_, _) => BackToBrowserFrom(PdfViewer.FilePath);
         TextViewer.BackRequested += (_, _) => BackToBrowserFrom(TextViewer.FilePath);
@@ -297,7 +315,7 @@ public sealed partial class MainWindow : Window
                 XamlRoot = Root.XamlRoot,
                 Title = "지난번에 앱이 비정상 종료됐어요",
                 Content = new StackPanel { Spacing = 12, Children = { text, box } },
-                PrimaryButtonText = "기록 폴더 열기",
+                PrimaryButtonText = "오류 기록 보기",
                 SecondaryButtonText = "내용 복사",
                 CloseButtonText = "확인",
                 DefaultButton = ContentDialogButton.Close,
@@ -305,7 +323,7 @@ public sealed partial class MainWindow : Window
             var result = await dialog.ShowAsync();
             if (result == ContentDialogResult.Primary)
             {
-                await Windows.System.Launcher.LaunchFolderPathAsync(Path.GetDirectoryName(CrashLog.FilePath)!);
+                ErrorDialog.OpenTextFile(CrashLog.FilePath, Microsoft.UI.Win32Interop.GetWindowFromWindowId(AppWindow.Id));
             }
             else if (result == ContentDialogResult.Secondary)
             {
@@ -868,6 +886,14 @@ public sealed partial class MainWindow : Window
         Browser.Visibility != Visibility.Visible && Editor.Visibility != Visibility.Visible && ArchiveViewer.Visibility != Visibility.Visible;
 
     // ---- Toolbar ----------------------------------------------------------
+
+    /// <summary>"Preview.exe --viewer &lt;file&gt; --edit": open straight into the image editor or text edit mode.</summary>
+    internal async Task OpenForEditAsync(string path)
+    {
+        await OpenPathAsync(path);
+        if (TextViewer.Visibility == Visibility.Visible) await TextViewer.BeginEditAsync();
+        else await EditCurrentAsync();
+    }
 
     private async Task EditCurrentAsync()
     {

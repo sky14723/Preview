@@ -18,7 +18,9 @@ public partial class App : Application
     public const string ViewerArgument = "--viewer";
 
     /// <summary>Starts a viewer window for <paramref name="path"/> as a new process. False if that failed.</summary>
-    public static bool LaunchViewerProcess(string path)
+    public const string EditArgument = "--edit";
+
+    public static bool LaunchViewerProcess(string path, bool edit = false)
     {
         try
         {
@@ -26,6 +28,7 @@ public partial class App : Application
             var psi = new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = false };
             psi.ArgumentList.Add(ViewerArgument);
             psi.ArgumentList.Add(path);
+            if (edit) psi.ArgumentList.Add(EditArgument);
             using var process = System.Diagnostics.Process.Start(psi);
             if (process is null) return false;
             Native.AllowSetForegroundWindow(process.Id);
@@ -63,6 +66,16 @@ public partial class App : Application
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
         var commandLine = Environment.GetCommandLineArgs();
+
+        // "Preview.exe --update" (시작 메뉴의 "미리보기 업데이트"): just the update window.
+        if (commandLine.Length > 1 && commandLine[1] == Update.UpdateWindow.Argument)
+        {
+            CrashMonitor.Start(commandLine.Skip(1).ToArray());
+            Watchdog.EnsureRunning();
+            Update.UpdateWindow.Open();
+            return;
+        }
+
         bool viewerProcess = commandLine.Length > 2 && commandLine[1] == ViewerArgument;
 
         // Viewer windows started from the list don't repeat the "last run crashed" notice:
@@ -76,7 +89,8 @@ public partial class App : Application
         // go straight to the viewer. Otherwise start in the explorer-style browser.
         if (viewerProcess)
         {
-            _ = _window.OpenPathAsync(commandLine[2]);
+            if (commandLine.Length > 3 && commandLine[3] == EditArgument) _ = _window.OpenForEditAsync(commandLine[2]);
+            else _ = _window.OpenPathAsync(commandLine[2]);
         }
         else if (commandLine.Length > 1)
         {

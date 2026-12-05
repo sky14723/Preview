@@ -26,8 +26,8 @@
 
 [Setup]
 AppId={{8F3C2A51-6B7E-4D0A-9C1F-2E5B7A4D9C30}
-AppName=Preview
-AppVerName=Preview {#AppVersion}
+AppName={cm:DisplayName}
+AppVerName={cm:DisplayName} {#AppVersion}
 AppVersion={#AppVersion}
 VersionInfoVersion={#AppVersion}
 AppPublisher=z3ro2201
@@ -45,7 +45,7 @@ OutputDir={#OutputDir}
 OutputBaseFilename=Preview-{#AppVersion}-win-{#Arch}-setup
 SetupIconFile=..\src\Preview\Assets\Preview.ico
 UninstallDisplayIcon={app}\Preview.exe
-UninstallDisplayName=Preview
+UninstallDisplayName={cm:DisplayName}
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
@@ -59,6 +59,8 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 [CustomMessages]
 korean.DisplayName=미리보기
 english.DisplayName=Preview
+korean.UpdateName=미리보기 업데이트
+english.UpdateName=Preview Update
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
@@ -68,6 +70,7 @@ Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "*.pdb"; Flags: ignorevers
 
 [Icons]
 Name: "{autoprograms}\{cm:DisplayName}"; Filename: "{app}\Preview.exe"
+Name: "{autoprograms}\{cm:UpdateName}"; Filename: "{app}\Preview.exe"; Parameters: "--update"
 Name: "{autodesktop}\{cm:DisplayName}"; Filename: "{app}\Preview.exe"; Tasks: desktopicon
 
 [Run]

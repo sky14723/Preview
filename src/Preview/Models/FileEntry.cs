@@ -65,6 +65,6 @@ public sealed partial class FileEntry : INotifyPropertyChanged
         Name = file.Name,
         Modified = file.LastWriteTime,
         Size = file.Length,
-        TypeName = string.IsNullOrEmpty(file.Extension) ? "파일" : $"{file.Extension[1..].ToUpperInvariant()} 파일",
+        TypeName = Shell.FileTypeNames.For(file.Name),
     };
 }
