@@ -37,6 +37,13 @@ public sealed class FolderNavigator
         }
     }
 
+    /// <summary>Shows a given list of images, such as the pictures in one folder of an archive.</summary>
+    public void OpenList(IReadOnlyList<string> files, int index)
+    {
+        _files = [.. files];
+        Index = _files.Count == 0 ? -1 : Math.Clamp(index, 0, _files.Count - 1);
+    }
+
     public void OpenFolder(string folder)
     {
         _files = Scan(Path.GetFullPath(folder));

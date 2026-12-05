@@ -8,6 +8,7 @@
     xmlns:editor="using:Preview.Editor"
     xmlns:models="using:Preview.Models"
     xmlns:pdf="using:Preview.Pdf"
+    xmlns:archives="using:Preview.Archives"
     xmlns:media="using:Preview.Media"
     xmlns:slides="using:Preview.Documents.Slides"
     xmlns:text="using:Preview.Text"
@@ -32,6 +33,8 @@
         <slides:SlideView x:Name="SlideViewer" Visibility="Collapsed" />
 
         <media:MediaView x:Name="MediaViewer" Visibility="Collapsed" />
+
+        <archives:ArchiveView x:Name="ArchiveViewer" Visibility="Collapsed" />
 
         <editor:ImageEditorView x:Name="Editor" Visibility="Collapsed" />
 

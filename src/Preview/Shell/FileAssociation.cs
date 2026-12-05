@@ -28,6 +28,7 @@ public static class FileAssociation
         new("한글 문서", "Preview.Hwp", "Preview 한글 문서", [".hwp", ".hwpx"]),
         new("동영상", "Preview.Video", "Preview 동영상", Media.MediaView.VideoExtensions),
         new("음악", "Preview.Audio", "Preview 음악", Media.MediaView.AudioExtensions),
+        new("압축 파일", "Preview.Archive", "Preview 압축 파일", Archives.ArchiveStore.Extensions),
     ];
 
     private static string ExePath => Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "Preview.exe");

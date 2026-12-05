@@ -19,6 +19,12 @@ public static class ThumbnailLoader
         await s_gate.WaitAsync();
         try
         {
+            if (!isFolder && Archives.ArchivePath.TryParse(path, out var archive, out var key))
+            {
+                var bytes = await Task.Run(() => Archives.ArchiveStore.Read(archive, key));
+                return await Viewer.ImageLoader.ThumbnailFromBytesAsync(bytes, size);
+            }
+
             StorageItemThumbnail? thumb;
             if (isFolder)
             {

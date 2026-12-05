@@ -50,6 +50,7 @@ public sealed partial class MainWindow : Window
             DocViewer.UseCloseButton();
             SlideViewer.UseCloseButton();
             MediaViewer.UseCloseButton();
+            ArchiveViewer.UseCloseButton();
         }
 
         ThumbList.ItemsSource = _thumbs;
@@ -61,6 +62,14 @@ public sealed partial class MainWindow : Window
         DocViewer.BackRequested += (_, _) => BackToBrowserFrom(DocViewer.FilePath);
         SlideViewer.BackRequested += (_, _) => BackToBrowserFrom(SlideViewer.FilePath);
         MediaViewer.BackRequested += (_, _) => BackToBrowserFrom(MediaViewer.FilePath);
+        ArchiveViewer.BackRequested += (_, _) =>
+        {
+            string? archive = ArchiveViewer.FilePath;
+            ArchiveViewer.Close();
+            BackToBrowserFrom(archive);
+        };
+        ArchiveViewer.ImagesRequested += (_, request) => _ = ShowImageListAsync(request.Files, request.Index);
+        ArchiveViewer.FileRequested += (_, temp) => _ = OpenPathAsync(temp);
         SlideViewer.WindowsPreviewRequested += async (_, path) =>
         {
             ShowPanel(DocViewer);
@@ -80,6 +89,7 @@ public sealed partial class MainWindow : Window
             DocViewer.Close();
             SlideViewer.Close();
             MediaViewer.Close();
+            ArchiveViewer.Close();
             PdfViewer.Close();
         };
     }
@@ -90,6 +100,7 @@ public sealed partial class MainWindow : Window
     public void ShowBrowser(string? folder = null, string? select = null)
     {
         if (IsFullScreen) ToggleFullScreen();
+        ArchiveViewer.Close();
         ShowPanel(Browser);
         Title = AppName;
 
@@ -104,7 +115,7 @@ public sealed partial class MainWindow : Window
     /// <summary>Shows one of the four screens and releases whatever the others were holding.</summary>
     private void ShowPanel(UIElement panel)
     {
-        foreach (UIElement p in (UIElement[])[Browser, ViewerPanel, PdfViewer, TextViewer, DocViewer, SlideViewer, MediaViewer, Editor])
+        foreach (UIElement p in (UIElement[])[Browser, ViewerPanel, PdfViewer, TextViewer, DocViewer, SlideViewer, MediaViewer, ArchiveViewer, Editor])
         {
             p.Visibility = ReferenceEquals(p, panel) ? Visibility.Visible : Visibility.Collapsed;
         }
@@ -135,11 +146,21 @@ public sealed partial class MainWindow : Window
         else if (DocViewer.Visibility == Visibility.Visible) DocViewer.FocusContent();
         else if (SlideViewer.Visibility == Visibility.Visible) SlideViewer.FocusContent();
         else if (MediaViewer.Visibility == Visibility.Visible) MediaViewer.FocusContent();
+        else if (ArchiveViewer.Visibility == Visibility.Visible) ArchiveViewer.FocusContent();
         else if (IsViewerVisible) Viewer.FocusContent();
     });
 
     private void BackToBrowserFrom(string? file)
     {
+        // Files opened from inside an archive go back to the archive's list.
+        if (ArchiveViewer.IsOpen && file is not null && (Archives.ArchivePath.IsVirtual(file) || Archives.ArchiveStore.IsTempFile(file)))
+        {
+            ShowPanel(ArchiveViewer);
+            Title = $"{Path.GetFileName(ArchiveViewer.FilePath)} - {AppName}";
+            ArchiveViewer.Reveal(file);
+            return;
+        }
+
         if (_viewerWindow)
         {
             Close();
@@ -262,6 +283,9 @@ public sealed partial class MainWindow : Window
             return;
         }
 
+        // Opening something unrelated to the open archive lets go of it.
+        if (!Archives.ArchiveStore.IsTempFile(path)) ArchiveViewer.Close();
+
         switch (FileKinds.Get(path))
         {
             case FileKind.Pdf:
@@ -273,6 +297,11 @@ public sealed partial class MainWindow : Window
                 ShowPanel(TextViewer);
                 Title = $"{Path.GetFileName(path)} - {AppName}";
                 await TextViewer.OpenAsync(path);
+                return;
+            case FileKind.Archive:
+                ShowPanel(ArchiveViewer);
+                Title = $"{Path.GetFileName(path)} - {AppName}";
+                await ArchiveViewer.OpenAsync(path);
                 return;
             case FileKind.Media:
                 ShowPanel(MediaViewer);
@@ -319,6 +348,16 @@ public sealed partial class MainWindow : Window
             return;
         }
 
+        await ShowCurrentAsync();
+    }
+
+    /// <summary>Shows a given list of images (pictures inside an archive) in the viewer.</summary>
+    private async Task ShowImageListAsync(IReadOnlyList<string> files, int index)
+    {
+        _nav.OpenList(files, index);
+        ShowViewer();
+        _thumbs = new ObservableCollection<ThumbItem>(_nav.Files.Select(f => new ThumbItem(f)));
+        ThumbList.ItemsSource = _thumbs;
         await ShowCurrentAsync();
     }
 
@@ -546,6 +585,7 @@ public sealed partial class MainWindow : Window
         if (DocViewer.Visibility == Visibility.Visible) { DocViewer.HandleKey(e); return; }
         if (SlideViewer.Visibility == Visibility.Visible) { SlideViewer.HandleKey(e); return; }
         if (MediaViewer.Visibility == Visibility.Visible) { MediaViewer.HandleKey(e); return; }
+        if (ArchiveViewer.Visibility == Visibility.Visible) { ArchiveViewer.HandleKey(e); return; }
         if (!IsViewerVisible) return;
 
         bool ctrl = IsDown(VirtualKey.Control);
@@ -643,6 +683,12 @@ public sealed partial class MainWindow : Window
     private async Task EditCurrentAsync()
     {
         if (_nav.Current is not { } path || FileKinds.Get(path) != FileKind.Image) return;
+        if (Archives.ArchivePath.IsVirtual(path))
+        {
+            StatusFile.Text = "압축 파일 안의 이미지는 편집할 수 없어요. 먼저 압축을 풀어 주세요.";
+            return;
+        }
+
         if (IsFullScreen) ToggleFullScreen();
         ShowPanel(Editor);
         Title = $"{Path.GetFileName(path)} (편집) - {AppName}";

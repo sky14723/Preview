@@ -80,6 +80,16 @@ Word·PowerPoint·Excel(.docx .doc .pptx .ppt .xlsx .xls 등), 한글(.hwp .hwpx
 - 그 부품이 없는 PC에서는 **글자만 뽑아서** 보여줘요. docx, pptx, xlsx, hwpx, hwp(5.0)를 지원해요. 배포용·암호 걸린 한글 문서는 앞부분 미리보기 글자만 보여요.
 - 툴바의 "텍스트로 보기"로 언제든 글자만 볼 수 있고, "원래 프로그램으로 열기"로 Word·한글에서 열 수 있어요.
 
+## 압축 파일
+
+zip, 7z, rar, tar, gz, bz2, xz, zst, cbz/cbr/cb7(만화책)을 [SharpCompress](https://github.com/adamhathcock/sharpcompress)(MIT)로 열어요.
+
+- 압축 파일을 열면 안에 든 파일 목록이 나오고, 폴더로 들어가고(Enter·더블클릭) 나올(Backspace) 수 있어요.
+- 이미지는 **압축을 풀지 않고** 메모리에서 바로 보여줘요. 뷰어에서 ←/→로 같은 폴더의 다음 그림으로 넘어가고, Esc를 누르면 압축 목록으로 돌아와요.
+- PDF, 문서, 동영상 같은 다른 파일은 그 파일 하나만 임시 폴더에 꺼내서 열어요.
+- "압축 풀기"로 전체를 압축 파일 옆 폴더에 풀 수 있어요. 한국어 Windows에서 만든 zip(CP949 파일 이름)도 깨지지 않아요.
+- 암호가 걸린 파일은 아직 열 수 없어요.
+
 ## 동영상·음악
 
 mp4, mov, mkv, webm, avi, wmv, ts, 3gp 등 동영상과 mp3, m4a, wav, flac, ogg 등 음악을 Windows 기본 재생 엔진(Media Foundation)으로 틀어요. 하드웨어 가속을 쓰고, 설치된 코덱을 그대로 써요.

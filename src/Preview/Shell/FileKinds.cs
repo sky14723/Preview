@@ -4,7 +4,7 @@ using Preview.Viewer;
 
 namespace Preview.Shell;
 
-public enum FileKind { Other, Image, Pdf, Text, Document, Media }
+public enum FileKind { Other, Image, Pdf, Text, Document, Media, Archive }
 
 /// <summary>Decides which built-in viewer handles a file.</summary>
 public static class FileKinds
@@ -36,6 +36,7 @@ public static class FileKinds
         if (s_text.Contains(ext)) return FileKind.Text;
         if (s_documents.Contains(ext)) return FileKind.Document;
         if (s_media.Contains(ext)) return FileKind.Media;
+        if (Archives.ArchiveStore.IsArchive(path)) return FileKind.Archive;
         return FileKind.Other;
     }
 

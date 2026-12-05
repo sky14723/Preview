@@ -34,7 +34,7 @@ public static class FileAssociationDialog
             var children = new List<CheckBox>();
             foreach (string ext in group.Extensions)
             {
-                var box = new CheckBox { Content = ext, IsChecked = (firstTime && group.ProgId is not ("Preview.Video" or "Preview.Audio")) || current.Contains(ext), MinWidth = 0 };
+                var box = new CheckBox { Content = ext, IsChecked = (firstTime && group.ProgId is not ("Preview.Video" or "Preview.Audio" or "Preview.Archive")) || current.Contains(ext), MinWidth = 0 };
                 children.Add(box);
                 boxes.Add((box, ext));
                 grid.Children.Add(box);

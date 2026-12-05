@@ -31,11 +31,52 @@ public sealed class LoadedImage : IDisposable
 /// <summary>Decodes files through WIC (the codecs built into Windows) into GPU bitmaps.</summary>
 public static class ImageLoader
 {
+    public static async Task<IRandomAccessStream> ToStreamAsync(byte[] data)
+    {
+        var memory = new InMemoryRandomAccessStream();
+        await memory.WriteAsync(data.AsBuffer());
+        memory.Seek(0);
+        return memory;
+    }
+
+    /// <summary>A small picture for list thumbnails, decoded straight from bytes.</summary>
+    public static async Task<Microsoft.UI.Xaml.Media.ImageSource?> ThumbnailFromBytesAsync(byte[] data, uint size)
+    {
+        using var stream = await ToStreamAsync(data);
+        var decoder = await BitmapDecoder.CreateAsync(stream);
+        double scale = Math.Min(1.0, (double)size / Math.Max(1, Math.Max(decoder.OrientedPixelWidth, decoder.OrientedPixelHeight)));
+        var transform = new BitmapTransform
+        {
+            ScaledWidth = (uint)Math.Max(1, decoder.PixelWidth * scale),
+            ScaledHeight = (uint)Math.Max(1, decoder.PixelHeight * scale),
+            InterpolationMode = BitmapInterpolationMode.Fant,
+        };
+        using var pixels = await decoder.GetSoftwareBitmapAsync(
+            BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied, transform,
+            ExifOrientationMode.RespectExifOrientation, ColorManagementMode.DoNotColorManage);
+        var source = new Microsoft.UI.Xaml.Media.Imaging.SoftwareBitmapSource();
+        await source.SetBitmapAsync(pixels);
+        return source;
+    }
+
     public static async Task<LoadedImage> LoadAsync(string path, CanvasDevice device)
     {
-        long fileSize = new FileInfo(path).Length;
+        long fileSize;
+        byte[]? inMemory = null;
+        IRandomAccessStream stream;
+        if (Archives.ArchivePath.TryParse(path, out var archive, out var key))
+        {
+            // A picture inside a zip/7z/rar: read it into memory, no unpacking to disk.
+            inMemory = Archives.ArchiveStore.Read(archive, key);
+            fileSize = inMemory.Length;
+            stream = await ToStreamAsync(inMemory);
+        }
+        else
+        {
+            fileSize = new FileInfo(path).Length;
+            stream = await FileRandomAccessStream.OpenAsync(path, FileAccessMode.Read);
+        }
 
-        IRandomAccessStream stream = await FileRandomAccessStream.OpenAsync(path, FileAccessMode.Read);
         BitmapDecoder decoder;
         bool embedded = false;
         int rawOrientation = 1;
@@ -47,14 +88,11 @@ public static class ImageLoader
         {
             // No RAW codec installed (Store: "Raw Image Extension"): use the camera's embedded JPEG.
             stream.Dispose();
-            byte[] data = await File.ReadAllBytesAsync(path);
+            byte[] data = inMemory ?? await File.ReadAllBytesAsync(path);
             byte[] jpeg = RawPreview.ExtractJpeg(data) ?? throw new NotSupportedException(
                 "이 RAW 파일을 열 수 없어요. Microsoft Store의 \"Raw Image Extension\"(무료)을 설치하면 볼 수 있어요.");
             rawOrientation = RawPreview.ReadOrientation(data);
-            var memory = new InMemoryRandomAccessStream();
-            await memory.WriteAsync(jpeg.AsBuffer());
-            memory.Seek(0);
-            stream = memory;
+            stream = await ToStreamAsync(jpeg);
             decoder = await BitmapDecoder.CreateAsync(stream);
             embedded = true;
         }
