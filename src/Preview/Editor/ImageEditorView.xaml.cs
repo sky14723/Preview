@@ -65,13 +65,17 @@ public sealed partial class ImageEditorView : UserControl
     private Vector2 _textPosition;
 
     private bool _syncingControls;
+    private bool _initialized;
 
     public ImageEditorView()
     {
+        // Sliders raise ValueChanged while XAML is still being built (Minimum/Value are set before
+        // later elements exist), so handlers ignore events until construction is finished.
         InitializeComponent();
         Unloaded += (_, _) => Surface.RemoveFromVisualTree();
+        _initialized = true;
         SetTool(Tool.Pencil);
-        UpdateColorSwatch();
+        SyncControls();
     }
 
     /// <summary>Raised when the user leaves the editor. The argument is the saved file path, or null if nothing was saved.</summary>
@@ -630,7 +634,7 @@ public sealed partial class ImageEditorView : UserControl
 
     private void PositionTextInput()
     {
-        if (TextInput.Visibility != Visibility.Visible || _state is null) return;
+        if (TextInput is null || TextInput.Visibility != Visibility.Visible || _state is null) return;
         var screen = ToScreen(_textPosition);
         Canvas.SetLeft(TextInput, screen.X - 4);
         Canvas.SetTop(TextInput, screen.Y - 6);
@@ -1025,6 +1029,7 @@ public sealed partial class ImageEditorView : UserControl
 
     private void ColorPicker_ColorChanged(ColorPicker sender, ColorChangedEventArgs args)
     {
+        if (!_initialized) return;
         if (_syncingControls) return;
         _color = args.NewColor;
         UpdateColorSwatch();
@@ -1034,6 +1039,7 @@ public sealed partial class ImageEditorView : UserControl
 
     private void WidthSlider_ValueChanged(object sender, RangeBaseValueChangedEventArgs e)
     {
+        if (!_initialized) return;
         if (_syncingControls || WidthSlider is null) return;
         _width = (float)e.NewValue;
         ApplyToSelection(o => o.WithWidth(_width), "width");
@@ -1041,6 +1047,7 @@ public sealed partial class ImageEditorView : UserControl
 
     private void FontSizeSlider_ValueChanged(object sender, RangeBaseValueChangedEventArgs e)
     {
+        if (!_initialized) return;
         if (_syncingControls || FontSizeSlider is null) return;
         _fontSize = (float)e.NewValue;
         PositionTextInput();
@@ -1049,6 +1056,7 @@ public sealed partial class ImageEditorView : UserControl
 
     private void FillToggle_Click(object sender, RoutedEventArgs e)
     {
+        if (!_initialized) return;
         _fill = FillToggle.IsChecked == true;
         ApplyToSelection(o => o is ShapeObject sh && sh.Kind is ShapeKind.Rectangle or ShapeKind.Ellipse ? sh.WithFill(_fill) : o, "fill");
     }
@@ -1064,6 +1072,7 @@ public sealed partial class ImageEditorView : UserControl
 
     private void Adjust_ValueChanged(object sender, RangeBaseValueChangedEventArgs e)
     {
+        if (!_initialized) return;
         if (_syncingControls || _state is not { } s || BrightnessSlider is null || ContrastSlider is null) return;
         Commit(s with { Brightness = (float)BrightnessSlider.Value, Contrast = (float)ContrastSlider.Value }, "adjust");
     }
