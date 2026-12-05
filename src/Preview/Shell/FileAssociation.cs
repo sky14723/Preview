@@ -26,6 +26,8 @@ public static class FileAssociation
         new("오피스 문서", "Preview.Office", "Preview 오피스 문서",
             [".docx", ".docm", ".doc", ".dotx", ".rtf", ".pptx", ".pptm", ".ppt", ".ppsx", ".pps", ".xlsx", ".xlsm", ".xls", ".odt", ".ods", ".odp"]),
         new("한글 문서", "Preview.Hwp", "Preview 한글 문서", [".hwp", ".hwpx"]),
+        new("동영상", "Preview.Video", "Preview 동영상", Media.MediaView.VideoExtensions),
+        new("음악", "Preview.Audio", "Preview 음악", Media.MediaView.AudioExtensions),
     ];
 
     private static string ExePath => Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "Preview.exe");

@@ -76,6 +76,14 @@ Word·PowerPoint·Excel(.docx .doc .pptx .ppt .xlsx .xls 등), 한글(.hwp .hwpx
 - 그 부품이 없는 PC에서는 **글자만 뽑아서** 보여줘요. docx, pptx, xlsx, hwpx, hwp(5.0)를 지원해요. 배포용·암호 걸린 한글 문서는 앞부분 미리보기 글자만 보여요.
 - 툴바의 "텍스트로 보기"로 언제든 글자만 볼 수 있고, "원래 프로그램으로 열기"로 Word·한글에서 열 수 있어요.
 
+## 동영상·음악
+
+mp4, mov, mkv, webm, avi, wmv, ts, 3gp 등 동영상과 mp3, m4a, wav, flac, ogg 등 음악을 Windows 기본 재생 엔진(Media Foundation)으로 틀어요. 하드웨어 가속을 쓰고, 설치된 코덱을 그대로 써요.
+
+- Space 재생/일시 정지, ←/→ 10초 이동(Ctrl은 1분), ↑/↓ 볼륨, M 음소거, L 반복, F 전체 화면
+- HEVC(H.265)는 Store의 "HEVC Video Extensions", VP9·AV1 webm/mkv는 "VP9 Video Extensions"·"AV1 Video Extension"이 필요할 수 있어요.
+- 파일 연결 화면에도 "동영상"·"음악"이 생겼고, 처음엔 꺼져 있어요.
+
 ## 이미지 편집
 
 뷰어에서 **편집** 버튼(또는 E)을 누르면 들어가요.

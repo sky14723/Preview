@@ -49,6 +49,7 @@ public sealed partial class MainWindow : Window
             TextViewer.UseCloseButton();
             DocViewer.UseCloseButton();
             SlideViewer.UseCloseButton();
+            MediaViewer.UseCloseButton();
         }
 
         ThumbList.ItemsSource = _thumbs;
@@ -59,6 +60,7 @@ public sealed partial class MainWindow : Window
         TextViewer.BackRequested += (_, _) => BackToBrowserFrom(TextViewer.FilePath);
         DocViewer.BackRequested += (_, _) => BackToBrowserFrom(DocViewer.FilePath);
         SlideViewer.BackRequested += (_, _) => BackToBrowserFrom(SlideViewer.FilePath);
+        MediaViewer.BackRequested += (_, _) => BackToBrowserFrom(MediaViewer.FilePath);
         SlideViewer.WindowsPreviewRequested += async (_, path) =>
         {
             ShowPanel(DocViewer);
@@ -77,6 +79,7 @@ public sealed partial class MainWindow : Window
             _cache.Clear();
             DocViewer.Close();
             SlideViewer.Close();
+            MediaViewer.Close();
             PdfViewer.Close();
         };
     }
@@ -101,7 +104,7 @@ public sealed partial class MainWindow : Window
     /// <summary>Shows one of the four screens and releases whatever the others were holding.</summary>
     private void ShowPanel(UIElement panel)
     {
-        foreach (UIElement p in (UIElement[])[Browser, ViewerPanel, PdfViewer, TextViewer, DocViewer, SlideViewer, Editor])
+        foreach (UIElement p in (UIElement[])[Browser, ViewerPanel, PdfViewer, TextViewer, DocViewer, SlideViewer, MediaViewer, Editor])
         {
             p.Visibility = ReferenceEquals(p, panel) ? Visibility.Visible : Visibility.Collapsed;
         }
@@ -110,6 +113,7 @@ public sealed partial class MainWindow : Window
         if (!ReferenceEquals(panel, TextViewer)) TextViewer.Close();
         if (!ReferenceEquals(panel, DocViewer)) DocViewer.Close();
         if (!ReferenceEquals(panel, SlideViewer)) SlideViewer.Close();
+        if (!ReferenceEquals(panel, MediaViewer)) MediaViewer.Close();
         if (!ReferenceEquals(panel, Editor)) Editor.Reset();
         if (!ReferenceEquals(panel, ViewerPanel))
         {
@@ -130,6 +134,7 @@ public sealed partial class MainWindow : Window
         else if (TextViewer.Visibility == Visibility.Visible) TextViewer.FocusContent();
         else if (DocViewer.Visibility == Visibility.Visible) DocViewer.FocusContent();
         else if (SlideViewer.Visibility == Visibility.Visible) SlideViewer.FocusContent();
+        else if (MediaViewer.Visibility == Visibility.Visible) MediaViewer.FocusContent();
         else if (IsViewerVisible) Viewer.FocusContent();
     });
 
@@ -218,6 +223,11 @@ public sealed partial class MainWindow : Window
                 ShowPanel(TextViewer);
                 Title = $"{Path.GetFileName(path)} - {AppName}";
                 await TextViewer.OpenAsync(path);
+                return;
+            case FileKind.Media:
+                ShowPanel(MediaViewer);
+                Title = $"{Path.GetFileName(path)} - {AppName}";
+                MediaViewer.Open(path);
                 return;
             case FileKind.Document when Documents.Slides.SlideView.CanOpen(path):
                 ShowPanel(SlideViewer);
@@ -485,6 +495,7 @@ public sealed partial class MainWindow : Window
         if (TextViewer.Visibility == Visibility.Visible) { TextViewer.HandleKey(e); return; }
         if (DocViewer.Visibility == Visibility.Visible) { DocViewer.HandleKey(e); return; }
         if (SlideViewer.Visibility == Visibility.Visible) { SlideViewer.HandleKey(e); return; }
+        if (MediaViewer.Visibility == Visibility.Visible) { MediaViewer.HandleKey(e); return; }
         if (!IsViewerVisible) return;
 
         bool ctrl = IsDown(VirtualKey.Control);
