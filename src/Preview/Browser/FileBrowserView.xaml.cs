@@ -24,6 +24,7 @@ public sealed partial class FileBrowserView : UserControl
     private string? _current;
     private int _loadToken;
     private bool _details;
+    private bool _showAll;
 
     public FileBrowserView()
     {
@@ -79,7 +80,8 @@ public sealed partial class FileBrowserView : UserControl
         string? error = null;
         try
         {
-            entries = await Task.Run(() => Enumerate(folder));
+            bool showAll = _showAll;
+            entries = await Task.Run(() => Enumerate(folder, showAll));
         }
         catch (Exception ex)
         {
@@ -102,7 +104,7 @@ public sealed partial class FileBrowserView : UserControl
         }
     }
 
-    private static List<FileEntry> Enumerate(string folder)
+    private static List<FileEntry> Enumerate(string folder, bool showAll)
     {
         var dir = new DirectoryInfo(folder);
         var options = new EnumerationOptions
@@ -112,7 +114,11 @@ public sealed partial class FileBrowserView : UserControl
         };
 
         var folders = dir.EnumerateDirectories("*", options).Select(FileEntry.ForFolder).ToList();
-        var files = dir.EnumerateFiles("*", options).Select(FileEntry.ForFile).ToList();
+        // By default only list files Preview can open itself.
+        var files = dir.EnumerateFiles("*", options)
+            .Where(f => showAll || FileKinds.IsPreviewable(f.Name))
+            .Select(FileEntry.ForFile)
+            .ToList();
         folders.Sort((a, b) => Native.StrCmpLogicalW(a.Name, b.Name));
         files.Sort((a, b) => Native.StrCmpLogicalW(a.Name, b.Name));
         folders.AddRange(files);
@@ -344,6 +350,12 @@ public sealed partial class FileBrowserView : UserControl
             ActiveList.SelectedItem = selected;
             ActiveList.ScrollIntoView(selected);
         }
+    }
+
+    private void ShowAll_Click(object sender, RoutedEventArgs e)
+    {
+        _showAll = ShowAllMenuItem.IsChecked;
+        Refresh();
     }
 
     private void ViewIcons_Click(object sender, RoutedEventArgs e) => SetDetails(false);

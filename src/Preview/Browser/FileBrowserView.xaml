@@ -67,6 +67,8 @@
                                 <FontIcon Glyph="&#xE8FD;" />
                             </RadioMenuFlyoutItem.Icon>
                         </RadioMenuFlyoutItem>
+                        <MenuFlyoutSeparator />
+                        <ToggleMenuFlyoutItem x:Name="ShowAllMenuItem" Click="ShowAll_Click" Text="모든 파일 보기" />
                     </MenuFlyout>
                 </DropDownButton.Flyout>
             </DropDownButton>

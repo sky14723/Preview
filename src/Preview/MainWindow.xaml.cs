@@ -52,6 +52,7 @@ public sealed partial class MainWindow : Window
         ThumbList.ItemsSource = _thumbs;
         Viewer.ZoomChanged += (_, _) => UpdateStatus();
         Browser.FileOpenRequested += (_, path) => OpenInNewWindow(path);
+        Activated += OnActivated;
         PdfViewer.BackRequested += (_, _) => BackToBrowserFrom(PdfViewer.FilePath);
         TextViewer.BackRequested += (_, _) => BackToBrowserFrom(TextViewer.FilePath);
         DocViewer.BackRequested += (_, _) => BackToBrowserFrom(DocViewer.FilePath);
@@ -64,6 +65,7 @@ public sealed partial class MainWindow : Window
         };
         Closed += (_, _) =>
         {
+            _justOpened = null;
             _cache.Clear();
             DocViewer.Close();
             PdfViewer.Close();
@@ -120,17 +122,36 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>Files opened from the list get their own window, so the list stays where it was.</summary>
-    private static async void OpenInNewWindow(string path)
+    private MainWindow? _justOpened;
+    private DateTime _justOpenedAt;
+
+    private async void OpenInNewWindow(string path)
     {
         var window = new MainWindow(viewerWindow: true);
         App.Track(window);
+        _justOpened = window;
+        _justOpenedAt = DateTime.UtcNow;
         window.Activate();
         _ = window.OpenPathAsync(path);
 
         // The rest of the double-click (mouse up, list focus) lands on the list window after this
-        // returns and pulls it back in front. Bring the new window forward once that has settled.
-        await Task.Delay(120);
+        // returns and pulls it back in front. Bring the new window forward once that has settled;
+        // OnActivated below also hands focus back if the list grabs it a little later.
+        await Task.Delay(150);
         window.BringToFront();
+    }
+
+    private void OnActivated(object sender, WindowActivatedEventArgs args)
+    {
+        if (args.WindowActivationState == WindowActivationState.Deactivated || _justOpened is not { } recent) return;
+        if (DateTime.UtcNow - _justOpenedAt < TimeSpan.FromMilliseconds(800))
+        {
+            recent.BringToFront();
+        }
+        else
+        {
+            _justOpened = null;
+        }
     }
 
     public void BringToFront()
