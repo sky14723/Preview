@@ -19,6 +19,7 @@ public static class AboutDialog
         new(".NET Runtime", Environment.Version.ToString(3), "MIT", "https://github.com/dotnet/runtime", "Licenses\\DotNet.txt"),
         new("SharpCompress", "1.0.0", "MIT", "https://github.com/adamhathcock/sharpcompress", "Licenses\\SharpCompress.txt"),
         new("Html Agility Pack", "1.13.1", "MIT", "https://github.com/zzzprojects/html-agility-pack", "Licenses\\HtmlAgilityPack.txt"),
+        new("QRCoder", "1.9.0", "MIT", "https://github.com/Shane32/QRCoder", "Licenses\\QRCoder.txt"),
         new("Markdig", "1.6.0", "BSD 2-Clause", "https://github.com/xoofx/markdig", "Licenses\\Markdig.txt"),
         new("PDFium", "160.0.8193", "BSD 3-Clause", "https://pdfium.googlesource.com/pdfium/", "Licenses\\PDFium.txt"),
         new("7-Zip (7za.exe)", "", "GNU LGPL", "https://www.7-zip.org/", "7-Zip-License.txt"),

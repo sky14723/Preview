@@ -53,6 +53,7 @@
     <PackageReference Include="Microsoft.Graphics.Win2D" Version="1.4.0" />
     <PackageReference Include="SharpCompress" Version="1.0.0" />
     <PackageReference Include="HtmlAgilityPack" Version="1.13.1" />
+    <PackageReference Include="QRCoder" Version="1.9.0" />
     <PackageReference Include="Markdig" Version="1.6.0" />
     <!-- PDFium (PDF engine used by Chrome), prebuilt by bblanchon/pdfium-binaries -->
     <PackageReference Include="bblanchon.PDFium.Win32" Version="160.0.8193" />

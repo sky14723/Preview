@@ -1210,6 +1210,8 @@ public sealed partial class MusicPlayerWindow : Window
             ("이전 곡", _tracks.Count > 0, Previous),
             ("다음 곡", _tracks.Count > 0, () => Next(manual: true)),
             (null, false, null),
+            ("QR 코드 만들기…", true, () => DispatcherQueue.TryEnqueue(async () => Imaging.QrCodeWindow.Open(await Imaging.QrCodeWindow.ClipboardUrlAsync()))),
+            (null, false, null),
             ("종료", true, ExitPlayer),
         ];
         return tray;

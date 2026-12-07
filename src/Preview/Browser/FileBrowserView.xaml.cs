@@ -501,6 +501,8 @@ public sealed partial class FileBrowserView : UserControl
 
     private async void About_Click(object sender, RoutedEventArgs e) => await AboutDialog.ShowAsync(XamlRoot);
 
+    private async void QrCode_Click(object sender, RoutedEventArgs e) => Imaging.QrCodeWindow.Open(await Imaging.QrCodeWindow.ClipboardUrlAsync());
+
     private async void DefaultApp_Click(object sender, RoutedEventArgs e) => await FileAssociationDialog.ShowAsync(XamlRoot);
 
     private static bool SamePath(string a, string b) =>
