@@ -21,25 +21,38 @@ internal static class CrashLog
         }
     }
 
-    private const int ContinueId = 100, RestartId = 101, CloseId = 102;
+    private const int ContinueId = 100, RestartId = 101, CloseId = 102, ReportId = 103;
 
     /// <summary>Tells the user and keeps the app running. Returns true when the error was handled.</summary>
     public static bool ShowAndContinue(Exception ex)
     {
         try
         {
-            int choice = ErrorDialog.Show(
-                AppInfo.DisplayName,
-                $"{AppInfo.DisplayName} 앱에 문제가 있어서 프로그램을 종료해야 합니다.",
-                "불편을 끼쳐드려서 죄송합니다.\n\n어떤 작업 중이었다면, 작업 중이던 정보를 잃게 될 수도 있습니다.",
-                [
-                    new ErrorDialog.Choice(ContinueId, "계속 사용"),
-                    new ErrorDialog.Choice(RestartId, "프로그램 다시 시작"),
-                ],
-                cancelId: ContinueId,
-                kind: ErrorDialog.Kind.Warning,
-                details: ex.ToString(),
-                logPath: FilePath);
+            int choice;
+            bool reported = false;
+            do
+            {
+                choice = ErrorDialog.Show(
+                    AppInfo.DisplayName,
+                    $"{AppInfo.DisplayName} 앱에 문제가 있어서 프로그램을 종료해야 합니다.",
+                    "불편을 끼쳐드려서 죄송합니다.\n\n어떤 작업 중이었다면, 작업 중이던 정보를 잃게 될 수도 있습니다.",
+                    [
+                        new ErrorDialog.Choice(ContinueId, "계속 사용"),
+                        new ErrorDialog.Choice(RestartId, "프로그램 다시 시작"),
+                        .. reported ? (ErrorDialog.Choice[])[] : [new ErrorDialog.Choice(ReportId, "오류 보고 보내기", "Windows 버전과 오류 내용을 개발자에게 보내요")],
+                    ],
+                    cancelId: ContinueId,
+                    kind: ErrorDialog.Kind.Warning,
+                    details: ex.ToString(),
+                    logPath: FilePath);
+                if (choice == ReportId)
+                {
+                    ErrorReport.Offer(ex.ToString());
+                    reported = true;
+                }
+            }
+            while (choice == ReportId);
+
             if (choice == RestartId) Restart();
             return true;
         }
@@ -54,18 +67,30 @@ internal static class CrashLog
     {
         try
         {
-            int choice = ErrorDialog.Show(
-                AppInfo.DisplayName,
-                $"{AppInfo.DisplayName} 앱에 문제가 있어서 프로그램을 종료해야 합니다.",
-                "불편을 끼쳐드려서 죄송합니다.\n\n어떤 작업 중이었다면, 작업 중이던 정보를 잃게 될 수도 있습니다.",
-                [
-                    new ErrorDialog.Choice(RestartId, "프로그램 다시 시작"),
-                    new ErrorDialog.Choice(CloseId, "프로그램 닫기"),
-                ],
-                cancelId: CloseId,
-                kind: ErrorDialog.Kind.Error,
-                details: ex?.ToString(),
-                logPath: FilePath);
+            int choice;
+            bool reported = ex is null;
+            do
+            {
+                choice = ErrorDialog.Show(
+                    AppInfo.DisplayName,
+                    $"{AppInfo.DisplayName} 앱에 문제가 있어서 프로그램을 종료해야 합니다.",
+                    "불편을 끼쳐드려서 죄송합니다.\n\n어떤 작업 중이었다면, 작업 중이던 정보를 잃게 될 수도 있습니다.",
+                    [
+                        new ErrorDialog.Choice(RestartId, "프로그램 다시 시작"),
+                        new ErrorDialog.Choice(CloseId, "프로그램 닫기"),
+                        .. reported ? (ErrorDialog.Choice[])[] : [new ErrorDialog.Choice(ReportId, "오류 보고 보내기", "Windows 버전과 오류 내용을 개발자에게 보내요")],
+                    ],
+                    cancelId: CloseId,
+                    kind: ErrorDialog.Kind.Error,
+                    details: ex?.ToString(),
+                    logPath: FilePath);
+                if (choice == ReportId && ex is not null)
+                {
+                    ErrorReport.Offer(ex.ToString());
+                    reported = true;
+                }
+            }
+            while (choice == ReportId);
 
             // Already told the user: the watchdog shouldn't report this exit a second time.
             CrashMonitor.MarkCleanExit();

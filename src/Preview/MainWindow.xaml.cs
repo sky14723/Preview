@@ -403,26 +403,33 @@ public sealed partial class MainWindow : Window
                 MaxHeight = 240,
             };
             ScrollViewer.SetVerticalScrollBarVisibility(box, ScrollBarVisibility.Auto);
-            var dialog = new ContentDialog
-            {
-                XamlRoot = Root.XamlRoot,
-                Title = "지난번에 앱이 비정상 종료됐어요",
-                Content = new StackPanel { Spacing = 12, Children = { text, box } },
-                PrimaryButtonText = "오류 기록 보기",
-                SecondaryButtonText = "내용 복사",
-                CloseButtonText = "확인",
-                DefaultButton = ContentDialogButton.Close,
-            };
-            var result = await dialog.ShowAsync();
-            if (result == ContentDialogResult.Primary)
-            {
-                ErrorDialog.OpenTextFile(CrashLog.FilePath, Microsoft.UI.Win32Interop.GetWindowFromWindowId(AppWindow.Id));
-            }
-            else if (result == ContentDialogResult.Secondary)
+            var copy = new HyperlinkButton { Content = "내용 복사", Padding = new Thickness(0) };
+            copy.Click += (_, _) =>
             {
                 var package = new Windows.ApplicationModel.DataTransfer.DataPackage();
                 package.SetText(details);
                 Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(package);
+                copy.Content = "복사했어요";
+            };
+            var dialog = new ContentDialog
+            {
+                XamlRoot = Root.XamlRoot,
+                Title = "지난번에 앱이 비정상 종료됐어요",
+                Content = new StackPanel { Spacing = 12, Children = { text, box, copy } },
+                PrimaryButtonText = "오류 보고 보내기",
+                SecondaryButtonText = "오류 기록 보기",
+                CloseButtonText = "확인",
+                DefaultButton = ContentDialogButton.Close,
+            };
+            var result = await dialog.ShowAsync();
+            nint hwnd = Microsoft.UI.Win32Interop.GetWindowFromWindowId(AppWindow.Id);
+            if (result == ContentDialogResult.Primary)
+            {
+                ErrorReport.Offer($"지난번 비정상 종료 ({crash.StartedAt:yyyy-MM-dd HH:mm})\n{details}", hwnd);
+            }
+            else if (result == ContentDialogResult.Secondary)
+            {
+                ErrorDialog.OpenTextFile(CrashLog.FilePath, hwnd);
             }
         });
     }

@@ -166,20 +166,32 @@ internal static partial class Watchdog
         {
         }
 
-        const int ReopenId = 100, CloseId = 101;
-        int choice = ErrorDialog.Show(
-            $"{AppInfo.DisplayName} 오류 알림",
-            $"{AppInfo.DisplayName} 앱에 문제가 있어서 {which}이 종료되었습니다.",
-            $"{what} 불편을 끼쳐드려서 죄송합니다.\n\n어떤 작업 중이었다면, 작업 중이던 정보를 잃게 될 수도 있습니다.",
-            [
-                new ErrorDialog.Choice(ReopenId, file is null ? "프로그램 다시 시작" : "이 파일 다시 열기"),
-                new ErrorDialog.Choice(CloseId, "닫기"),
-            ],
-            cancelId: CloseId,
-            kind: ErrorDialog.Kind.Error,
-            details: details,
-            logPath: File.Exists(CrashLog.FilePath) ? CrashLog.FilePath : null,
-            topmost: true);
+        const int ReopenId = 100, CloseId = 101, ReportId = 102;
+        int choice;
+        bool reported = false;
+        do
+        {
+            choice = ErrorDialog.Show(
+                $"{AppInfo.DisplayName} 오류 알림",
+                $"{AppInfo.DisplayName} 앱에 문제가 있어서 {which}이 종료되었습니다.",
+                $"{what} 불편을 끼쳐드려서 죄송합니다.\n\n어떤 작업 중이었다면, 작업 중이던 정보를 잃게 될 수도 있습니다.",
+                [
+                    new ErrorDialog.Choice(ReopenId, file is null ? "프로그램 다시 시작" : "이 파일 다시 열기"),
+                    new ErrorDialog.Choice(CloseId, "닫기"),
+                    .. reported ? (ErrorDialog.Choice[])[] : [new ErrorDialog.Choice(ReportId, "오류 보고 보내기", "Windows 버전과 오류 내용을 개발자에게 보내요")],
+                ],
+                cancelId: CloseId,
+                kind: ErrorDialog.Kind.Error,
+                details: details,
+                logPath: File.Exists(CrashLog.FilePath) ? CrashLog.FilePath : null,
+                topmost: true);
+            if (choice == ReportId)
+            {
+                ErrorReport.Offer($"{what}\n{details}", topmost: true);
+                reported = true;
+            }
+        }
+        while (choice == ReportId);
         int answer = choice == ReopenId ? 6 : 7;
         if (answer == 6 && Environment.ProcessPath is { } exe)
         {

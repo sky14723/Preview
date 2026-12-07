@@ -57,8 +57,25 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: ./build/fetch-7za.ps1
 
+      # The error-report token (a fine-grained token that can only write issues on this repository),
+      # scrambled so it isn't plain text in the exe. Empty when the secret isn't set: the app then
+      # opens a filled-in GitHub issue page instead.
+      - name: Error report key
+        shell: pwsh
+        env:
+          ISSUE_TOKEN: ${{ secrets.ISSUE_TOKEN }}
+        run: |
+          if (-not $env:ISSUE_TOKEN) { 'ISSUE_TOKEN not set: reports open in the browser'; exit 0 }
+          $data = [Text.Encoding]::ASCII.GetBytes($env:ISSUE_TOKEN.Trim())
+          $mask = [Text.Encoding]::ASCII.GetBytes('PreviewErrorReport')
+          for ($i = 0; $i -lt $data.Length; $i++) { $data[$i] = $data[$i] -bxor $mask[$i % $mask.Length] }
+          $packed = [Convert]::ToBase64String($data)
+          "::add-mask::$packed"
+          "REPORT_KEY=$packed" >> $env:GITHUB_ENV
+          'ISSUE_TOKEN set: reports go straight to GitHub issues'
+
       - name: Publish Preview (Native AOT, self-contained)
-        run: dotnet publish src/Preview/Preview.csproj -c Release -r win-${{ matrix.arch }} -p:Platform=${{ matrix.arch }} -p:Version=${{ env.VERSION }} -o out/win-${{ matrix.arch }}
+        run: dotnet publish src/Preview/Preview.csproj -c Release -r win-${{ matrix.arch }} -p:Platform=${{ matrix.arch }} -p:Version=${{ env.VERSION }} "-p:ReportKey=${{ env.REPORT_KEY }}" -o out/win-${{ matrix.arch }}
 
       - name: Publish updater
         run: dotnet publish src/Preview.Updater/Preview.Updater.csproj -c Release -r win-${{ matrix.arch }} -p:Version=${{ env.VERSION }} -o out/updater-${{ matrix.arch }}

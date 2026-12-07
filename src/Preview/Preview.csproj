@@ -41,6 +41,11 @@
     <Content Include="..\..\third_party\7za\License.txt" Link="7-Zip-License.txt" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\third_party\7za\License.txt')" />
   </ItemGroup>
 
+  <!-- "오류 보고 보내기": CI passes the scrambled issue token (secret ISSUE_TOKEN) as ReportKey. -->
+  <ItemGroup Condition="'$(ReportKey)' != ''">
+    <AssemblyMetadata Include="ReportKey" Value="$(ReportKey)" />
+  </ItemGroup>
+
   <ItemGroup>
     <!-- Only the WinUI component, not the full metapackage (AI/ML/Widgets are not needed) -->
     <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.0" />
