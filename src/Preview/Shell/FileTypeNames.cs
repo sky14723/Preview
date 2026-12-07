@@ -15,6 +15,8 @@ public static unsafe partial class FileTypeNames
         [".ps1"] = "파워셸 스크립트",
         [".psm1"] = "파워셸 모듈",
         [".psd1"] = "파워셸 데이터 파일",
+        [".psd"] = "Photoshop 이미지",
+        [".psb"] = "Photoshop 큰 문서",
         [".bat"] = "배치 파일",
         [".cmd"] = "명령 스크립트",
         [".sh"] = "셸 스크립트",

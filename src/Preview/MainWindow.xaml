@@ -204,6 +204,18 @@
                     <FontIcon Glyph="&#xE946;" />
                 </AppBarToggleButton.Icon>
             </AppBarToggleButton>
+            <AppBarButton x:Name="SpreadButton" Label="한 쪽" ToolTipService.ToolTip="두 쪽 보기 (B): 만화책·스캔한 책을 펼친 모양으로">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE736;" />
+                </AppBarButton.Icon>
+                <AppBarButton.Flyout>
+                    <MenuFlyout>
+                        <ToggleMenuFlyoutItem x:Name="SpreadItem" Click="Spread_Click" Text="두 쪽 보기 (B)" />
+                        <ToggleMenuFlyoutItem x:Name="SpreadRightToLeftItem" Click="SpreadRightToLeft_Click" Text="오른쪽부터 넘기기 (일본 만화)" />
+                        <ToggleMenuFlyoutItem x:Name="SpreadCoverItem" Click="SpreadCover_Click" Text="첫 쪽(표지)은 한 장으로" />
+                    </MenuFlyout>
+                </AppBarButton.Flyout>
+            </AppBarButton>
             <AppBarButton Click="FullScreen_Click" Label="전체 화면" ToolTipService.ToolTip="전체 화면 (F11)">
                 <AppBarButton.Icon>
                     <FontIcon Glyph="&#xE740;" />

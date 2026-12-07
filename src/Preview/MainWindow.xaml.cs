@@ -38,6 +38,7 @@ public sealed partial class MainWindow : Window
     {
         InitializeComponent();
         _viewerWindow = viewerWindow;
+        LoadSpreadSettings();
 
         // Modern window: content under the title bar, Mica behind it (Windows 11), the user's light/dark choice.
         ExtendsContentIntoTitleBar = true;
@@ -608,6 +609,9 @@ public sealed partial class MainWindow : Window
             error = ex.Message;
         }
 
+        // Two-page view: the next picture goes beside this one.
+        LoadedImage? partner = image is not null && token == _loadToken ? await SpreadPartnerAsync(image) : null;
+
         // A newer navigation started while this one was decoding.
         if (token != _loadToken)
         {
@@ -616,7 +620,12 @@ public sealed partial class MainWindow : Window
         }
 
         _current = image;
-        if (image is not null)
+        _shownPages = partner is null ? 1 : 2;
+        if (image is not null && partner is not null)
+        {
+            Viewer.SetPages(image.Bitmap, partner.Bitmap, _spreadRightToLeft);
+        }
+        else if (image is not null)
         {
             Viewer.SetImage(image.Bitmap);
             Viewer.SetFrames(image.Frames);
@@ -632,7 +641,9 @@ public sealed partial class MainWindow : Window
 
         // Pre-decode neighbours (two ahead in the direction you're going), release everything else.
         var keep = new List<string>(4) { path };
-        foreach (int offset in _direction >= 0 ? (ReadOnlySpan<int>)[1, 2, -1] : (ReadOnlySpan<int>)[-1, -2, 1])
+        foreach (int offset in _spread
+            ? (_direction >= 0 ? (ReadOnlySpan<int>)[1, 2, 3, -1, -2] : (ReadOnlySpan<int>)[1, -1, -2, -3])
+            : _direction >= 0 ? (ReadOnlySpan<int>)[1, 2, -1] : (ReadOnlySpan<int>)[-1, -2, 1])
         {
             if (_nav.Peek(offset) is { } neighbour)
             {
@@ -666,6 +677,12 @@ public sealed partial class MainWindow : Window
         {
             // The slide show goes round and round.
             GoTo(((_nav.Index + offset) % _nav.Files.Count + _nav.Files.Count) % _nav.Files.Count);
+            return;
+        }
+
+        if (_spread)
+        {
+            GoTo(offset > 0 ? Math.Min(_nav.Index + _shownPages, _nav.Files.Count - 1) : PreviousSpreadIndex());
             return;
         }
 
@@ -759,7 +776,7 @@ public sealed partial class MainWindow : Window
         }
 
         StatusFile.Text = path;
-        StatusIndex.Text = $"{_nav.Index + 1} / {_nav.Files.Count}";
+        StatusIndex.Text = _shownPages == 2 ? $"{_nav.Index + 1}-{_nav.Index + 2} / {_nav.Files.Count}" : $"{_nav.Index + 1} / {_nav.Files.Count}";
         if (_current is { } image)
         {
             StatusDimensions.Text = $"{image.PixelWidth} × {image.PixelHeight}" + (image.Downscaled ? " (축소 표시)" : string.Empty) + (image.FromEmbeddedPreview ? " · RAW 내장 미리보기" : string.Empty);
@@ -927,11 +944,20 @@ public sealed partial class MainWindow : Window
 
         switch (e.Key)
         {
-            case VirtualKey.Right or VirtualKey.PageDown or VirtualKey.Space:
+            case VirtualKey.Right:
+                Go(ArrowStep(right: true));
+                break;
+            case VirtualKey.Left:
+                Go(ArrowStep(right: false));
+                break;
+            case VirtualKey.PageDown or VirtualKey.Space:
                 Go(1);
                 break;
-            case VirtualKey.Left or VirtualKey.PageUp or VirtualKey.Back:
+            case VirtualKey.PageUp or VirtualKey.Back:
                 Go(-1);
+                break;
+            case VirtualKey.B when !ctrl:
+                ToggleSpread();
                 break;
             case VirtualKey.Home:
                 GoTo(0);

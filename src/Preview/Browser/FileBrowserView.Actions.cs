@@ -41,8 +41,8 @@ public sealed partial class FileBrowserView
             case VirtualKey.Delete:
                 _ = DeleteSelectedAsync(permanent: shift);
                 return true;
-            case VirtualKey.F2 when SelectedEntries() is { Count: 1 } one:
-                _ = RenameAsync(one[0]);
+            case VirtualKey.F2 when SelectedEntries().Count > 0:
+                RenameSelected();
                 return true;
             default:
                 return false;
@@ -129,11 +129,7 @@ public sealed partial class FileBrowserView
 
         menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(Item("삭제", "", () => _ = DeleteSelectedAsync(permanent: false), "Delete"));
-        if (entries.Count == 1)
-        {
-            var target = entries[0];
-            menu.Items.Add(Item("이름 바꾸기", "", () => _ = RenameAsync(target), "F2"));
-        }
+        menu.Items.Add(Item(entries.Count == 1 ? "이름 바꾸기" : "이름 한꺼번에 바꾸기…", "", RenameSelected, "F2"));
 
         menu.Items.Add(new MenuFlyoutSeparator());
         string first = entries[0].FullPath;

@@ -57,10 +57,32 @@ public static partial class ImageLoader
         return memory;
     }
 
+    /// <summary>
+    /// A stream WIC can decode for <paramref name="path"/>: the file itself, a picture inside an archive,
+    /// or a Photoshop file's flattened picture.
+    /// </summary>
+    public static async Task<IRandomAccessStream> OpenStreamAsync(string path)
+    {
+        if (Archives.ArchivePath.TryParse(path, out var archive, out var key))
+        {
+            byte[] data = await Task.Run(() => Archives.ArchiveStore.Read(archive, key));
+            return Psd.IsPsd(key) ? await Psd.ToBitmapStreamAsync(data) : await ToStreamAsync(data);
+        }
+
+        if (Psd.IsPsd(path)) return await Psd.ToBitmapStreamAsync(await File.ReadAllBytesAsync(path));
+        return await FileRandomAccessStream.OpenAsync(path, FileAccessMode.Read);
+    }
+
     /// <summary>A small picture for list thumbnails, decoded straight from bytes.</summary>
     public static async Task<Microsoft.UI.Xaml.Media.ImageSource?> ThumbnailFromBytesAsync(byte[] data, uint size)
     {
         using var stream = await ToStreamAsync(data);
+        return await ThumbnailFromStreamAsync(stream, size);
+    }
+
+    /// <summary>A small picture for list thumbnails.</summary>
+    public static async Task<Microsoft.UI.Xaml.Media.ImageSource?> ThumbnailFromStreamAsync(IRandomAccessStream stream, uint size)
+    {
         var decoder = await BitmapDecoder.CreateAsync(stream);
         double scale = Math.Min(1.0, (double)size / Math.Max(1, Math.Max(decoder.OrientedPixelWidth, decoder.OrientedPixelHeight)));
         var transform = new BitmapTransform
@@ -93,6 +115,14 @@ public static partial class ImageLoader
         {
             fileSize = new FileInfo(path).Length;
             stream = await FileRandomAccessStream.OpenAsync(path, FileAccessMode.Read);
+        }
+
+        if (Psd.IsPsd(path))
+        {
+            // Photoshop: Windows has no codec, so the flattened picture is turned into a BMP first.
+            byte[] data = inMemory ?? await File.ReadAllBytesAsync(path);
+            stream.Dispose();
+            stream = await Psd.ToBitmapStreamAsync(data);
         }
 
         BitmapDecoder decoder;
@@ -277,10 +307,7 @@ public static partial class ImageLoader
     /// <summary>A quick, smaller decode shown while the full picture is still loading.</summary>
     public static async Task<CanvasBitmap> LoadScaledAsync(string path, CanvasDevice device, uint maxEdge)
     {
-        IRandomAccessStream stream = Archives.ArchivePath.TryParse(path, out var archive, out var key)
-            ? await ToStreamAsync(Archives.ArchiveStore.Read(archive, key))
-            : await FileRandomAccessStream.OpenAsync(path, FileAccessMode.Read);
-        using (stream)
+        using (var stream = await OpenStreamAsync(path))
         {
             var decoder = await BitmapDecoder.CreateAsync(stream);
             double scale = Math.Min(1.0, (double)maxEdge / Math.Max(1, Math.Max(decoder.OrientedPixelWidth, decoder.OrientedPixelHeight)));

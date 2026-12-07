@@ -114,8 +114,8 @@ public sealed partial class FileBrowserView
 
     private void Rename_Click(object sender, RoutedEventArgs e)
     {
-        if (SelectedEntries() is { Count: 1 } one) _ = RenameAsync(one[0]);
-        else StatusText.Text = "이름을 바꿀 파일을 하나만 고르세요.";
+        if (SelectedEntries().Count > 0) RenameSelected();
+        else StatusText.Text = "이름을 바꿀 파일을 고르세요.";
     }
 
     private void NewFolder_Click(object sender, RoutedEventArgs e) => _ = NewFolderAsync();
@@ -227,7 +227,7 @@ public sealed partial class FileBrowserView
         CutButton.IsEnabled = any;
         DeleteButton.IsEnabled = any;
         CompressButton.IsEnabled = any;
-        RenameButton.IsEnabled = selected.Count == 1;
+        RenameButton.IsEnabled = selected.Count > 0;
         EditButton.IsEnabled = selected.Count == 1 && !selected[0].IsFolder;
         bool rotatable = selected.Any(x => !x.IsFolder && (s_orientationFormats.Contains(Path.GetExtension(x.FullPath)) || s_pixelFormats.Contains(Path.GetExtension(x.FullPath))));
         RotateLeftButton.IsEnabled = rotatable;

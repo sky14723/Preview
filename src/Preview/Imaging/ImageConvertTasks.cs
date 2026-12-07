@@ -16,7 +16,7 @@ public static class ImageConvertTasks
 
     private enum SaveMode { NewFile, SubFolder, Replace }
 
-    private sealed record Options(Format Format, double Quality, SizeMode Size, double Percent, uint LongEdge, uint Width, uint Height, bool KeepAspect, bool NoEnlarge, SaveMode Save);
+    private sealed record Options(Format Format, double Quality, SizeMode Size, double Percent, uint LongEdge, uint Width, uint Height, bool KeepAspect, bool NoEnlarge, SaveMode Save, Decoration? Decoration);
 
     private static readonly string[] s_sizeLabels = ["원래 크기 그대로", "비율로 (%)", "긴 쪽 길이 맞추기 (픽셀)", "가로·세로 직접 정하기 (픽셀)"];
 
@@ -93,6 +93,8 @@ public static class ImageConvertTasks
         var keepAspect = new CheckBox { Content = "가로세로 비율 유지 (정한 크기 안에 맞추기)", IsChecked = true };
         var noEnlarge = new CheckBox { Content = "원본보다 크게 만들지 않기", IsChecked = true };
 
+        var decorations = ImageDecorations.Create(owner);
+
         var saveBox = new ComboBox { Header = "저장", HorizontalAlignment = HorizontalAlignment.Stretch, SelectedIndex = 0 };
         foreach (var s in s_saveLabels) saveBox.Items.Add(s);
         var note = new TextBlock { Opacity = 0.7, FontSize = 12, TextWrapping = TextWrapping.Wrap };
@@ -128,6 +130,7 @@ public static class ImageConvertTasks
         panel.Children.Add(exactPanel);
         panel.Children.Add(keepAspect);
         panel.Children.Add(noEnlarge);
+        panel.Children.Add(decorations.Panel);
         panel.Children.Add(saveBox);
         panel.Children.Add(note);
 
@@ -155,16 +158,18 @@ public static class ImageConvertTasks
                 Px(heightBox),
                 keepAspect.IsChecked == true,
                 noEnlarge.IsChecked == true,
-                (SaveMode)Math.Max(0, saveBox.SelectedIndex));
+                (SaveMode)Math.Max(0, saveBox.SelectedIndex),
+                decorations.Result());
         };
 
         if (await dialog.ShowAsync() != ContentDialogResult.Primary || options is null) return [];
-        if (options.Format.EncoderId is null && options.Size == SizeMode.Keep)
+        if (options.Format.EncoderId is null && options.Size == SizeMode.Keep && options.Decoration is null)
         {
-            await ArchiveTasks.ShowErrorAsync(root, "이미지 변환", "형식도 크기도 그대로라서 바꿀 게 없어요.");
+            await ArchiveTasks.ShowErrorAsync(root, "이미지 변환", "형식도 크기도 그대로이고 워터마크·테두리도 없어서 바꿀 게 없어요.");
             return [];
         }
 
+        var pictures = new Dictionary<string, Microsoft.Graphics.Canvas.CanvasBitmap>(StringComparer.OrdinalIgnoreCase);
         var written = new List<string>();
         var replaced = new List<string>();
         var failures = new List<string>();
@@ -177,7 +182,7 @@ public static class ImageConvertTasks
                 try
                 {
                     var format = options.Format.EncoderId is null ? ForExtension(source, formats) : options.Format;
-                    string output = await ConvertOneAsync(source, format, options);
+                    string output = await ConvertOneAsync(source, format, options, pictures);
                     written.Add(output);
                     if (options.Save == SaveMode.Replace && !string.Equals(output, source, StringComparison.OrdinalIgnoreCase)) replaced.Add(source);
                 }
@@ -193,6 +198,8 @@ public static class ImageConvertTasks
                 progress.Report((i + 1) / (double)files.Count);
             }
         });
+
+        foreach (var picture in pictures.Values) picture.Dispose();
 
         // A different format got a new name; the original goes to the recycle bin.
         if (replaced.Count > 0) await Shell.FileOperations.DeleteAsync(owner, replaced, permanent: false);
@@ -234,13 +241,12 @@ public static class ImageConvertTasks
         return ((uint)Math.Max(1, Math.Round(w * sx)), (uint)Math.Max(1, Math.Round(h * sy)));
     }
 
-    private static async Task<string> ConvertOneAsync(string source, Format format, Options o)
+    private static async Task<string> ConvertOneAsync(string source, Format format, Options o, Dictionary<string, Microsoft.Graphics.Canvas.CanvasBitmap> pictures)
     {
-        var file = await StorageFile.GetFileFromPathAsync(source);
         byte[] pixels;
         uint width, height;
         double dpiX, dpiY;
-        using (IRandomAccessStream input = await file.OpenReadAsync())
+        using (IRandomAccessStream input = await Viewer.ImageLoader.OpenStreamAsync(source))
         {
             var decoder = await BitmapDecoder.CreateAsync(input);
             dpiX = decoder.DpiX > 0 ? decoder.DpiX : 96;
@@ -260,6 +266,11 @@ public static class ImageConvertTasks
             pixels = data.DetachPixelData();
             width = tw;
             height = th;
+        }
+
+        if (o.Decoration is { } decoration)
+        {
+            (pixels, width, height) = await ImageDecorations.ApplyAsync(pixels, width, height, decoration, pictures);
         }
 
         if (!format.HasAlpha)

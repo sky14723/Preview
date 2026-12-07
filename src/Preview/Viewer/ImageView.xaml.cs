@@ -19,6 +19,8 @@ public sealed partial class ImageView : UserControl
     private const double ZoomStep = 1.25;
 
     private CanvasBitmap? _bitmap;
+    private CanvasBitmap? _second;  // the other page in two-page view
+    private bool _rightToLeft;      // two-page view: first page on the right (Japanese comics)
     private int _rotation;        // quarter turns, clockwise
     private double _zoom = 1;     // 1.0 = one image pixel per screen pixel
     private bool _fit = true;
@@ -82,10 +84,18 @@ public sealed partial class ImageView : UserControl
 
     public bool IsFitToWindow => _fit;
 
-    public void SetImage(CanvasBitmap bitmap)
+    public void SetImage(CanvasBitmap bitmap) => SetPages(bitmap, null, false);
+
+    /// <summary>
+    /// Shows two pages side by side as one picture, both scaled to the taller one's height.
+    /// <paramref name="rightToLeft"/> puts <paramref name="first"/> on the right.
+    /// </summary>
+    public void SetPages(CanvasBitmap first, CanvasBitmap? second, bool rightToLeft)
     {
         StopAnimation();
-        _bitmap = bitmap;
+        _bitmap = first;
+        _second = second;
+        _rightToLeft = rightToLeft;
         _rotation = 0;
         _pan = Vector2.Zero;
         _fit = true;
@@ -99,6 +109,7 @@ public sealed partial class ImageView : UserControl
     {
         StopAnimation();
         _bitmap = null;
+        _second = null;
         Message.Text = text;
         Surface.Invalidate();
         ZoomChanged?.Invoke(this, EventArgs.Empty);
@@ -136,8 +147,22 @@ public sealed partial class ImageView : UserControl
         get
         {
             if (_bitmap is null) return (0, 0);
-            var size = _bitmap.SizeInPixels;
-            return _rotation % 2 == 0 ? (size.Width, size.Height) : (size.Height, size.Width);
+            var (w, h) = ContentSize;
+            return _rotation % 2 == 0 ? (w, h) : (h, w);
+        }
+    }
+
+    /// <summary>Size of what is shown before rotation: one picture, or two pages side by side.</summary>
+    private (float Width, float Height) ContentSize
+    {
+        get
+        {
+            if (_bitmap is null) return (0, 0);
+            var a = _bitmap.SizeInPixels;
+            if (_second is null) return (a.Width, a.Height);
+            var b = _second.SizeInPixels;
+            float h = Math.Max(a.Height, b.Height);
+            return ((a.Width * h / Math.Max(1, a.Height)) + (b.Width * h / Math.Max(1, b.Height)), h);
         }
     }
 
@@ -189,8 +214,9 @@ public sealed partial class ImageView : UserControl
 
         float scale = (float)(_zoom / RasterScale);
         var size = _bitmap.SizeInPixels;
+        var (contentW, contentH) = ContentSize;
         var transform =
-            Matrix3x2.CreateTranslation(-size.Width / 2f, -size.Height / 2f) *
+            Matrix3x2.CreateTranslation(-contentW / 2f, -contentH / 2f) *
             Matrix3x2.CreateRotation(_rotation * MathF.PI / 2) *
             Matrix3x2.CreateScale(scale) *
             Matrix3x2.CreateTranslation((float)(sender.ActualWidth / 2) + _pan.X, (float)(sender.ActualHeight / 2) + _pan.Y);
@@ -202,7 +228,19 @@ public sealed partial class ImageView : UserControl
         var ds = args.DrawingSession;
         ds.Transform = transform;
         // Bitmaps are created at 96 DPI, so one DIP in bitmap space equals one image pixel.
-        ds.DrawImage(_bitmap, 0, 0, new Rect(0, 0, size.Width, size.Height), 1f, interpolation);
+        if (_second is null)
+        {
+            ds.DrawImage(_bitmap, 0, 0, new Rect(0, 0, size.Width, size.Height), 1f, interpolation);
+            return;
+        }
+
+        var other = _second.SizeInPixels;
+        float firstW = size.Width * contentH / Math.Max(1, size.Height);
+        float secondW = other.Width * contentH / Math.Max(1, other.Height);
+        var firstRect = new Rect(_rightToLeft ? secondW : 0, 0, firstW, contentH);
+        var secondRect = new Rect(_rightToLeft ? 0 : firstW, 0, secondW, contentH);
+        ds.DrawImage(_bitmap, firstRect, new Rect(0, 0, size.Width, size.Height), 1f, interpolation);
+        ds.DrawImage(_second, secondRect, new Rect(0, 0, other.Width, other.Height), 1f, interpolation);
     }
 
     private void Surface_SizeChanged(object sender, SizeChangedEventArgs e)

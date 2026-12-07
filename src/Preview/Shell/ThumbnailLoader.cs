@@ -19,10 +19,11 @@ public static class ThumbnailLoader
         await s_gate.WaitAsync();
         try
         {
-            if (!isFolder && Archives.ArchivePath.TryParse(path, out var archive, out var key))
+            if (!isFolder && (Archives.ArchivePath.TryParse(path, out _, out _) || Viewer.Psd.IsPsd(path)))
             {
-                var bytes = await Task.Run(() => Archives.ArchiveStore.Read(archive, key));
-                return await Viewer.ImageLoader.ThumbnailFromBytesAsync(bytes, size);
+                // Windows has no thumbnails for these (Photoshop files only with Photoshop installed).
+                using var stream = await Viewer.ImageLoader.OpenStreamAsync(path);
+                return await Viewer.ImageLoader.ThumbnailFromStreamAsync(stream, size);
             }
 
             StorageItemThumbnail? thumb;
