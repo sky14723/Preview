@@ -21,6 +21,8 @@ public sealed partial class ImageView : UserControl
     private CanvasBitmap? _bitmap;
     private CanvasBitmap? _second;  // the other page in two-page view
     private bool _rightToLeft;      // two-page view: first page on the right (Japanese comics)
+    private bool _compare;          // compare view: _bitmap on the left half, _second on the right, same zoom and pan
+    private string _leftLabel = string.Empty, _rightLabel = string.Empty;
     private int _rotation;        // quarter turns, clockwise
     private double _zoom = 1;     // 1.0 = one image pixel per screen pixel
     private bool _fit = true;
@@ -93,6 +95,7 @@ public sealed partial class ImageView : UserControl
     public void SetPages(CanvasBitmap first, CanvasBitmap? second, bool rightToLeft)
     {
         StopAnimation();
+        _compare = false;
         _bitmap = first;
         _second = second;
         _rightToLeft = rightToLeft;
@@ -104,6 +107,39 @@ public sealed partial class ImageView : UserControl
         Surface.Invalidate();
         ZoomChanged?.Invoke(this, EventArgs.Empty);
     }
+
+    /// <summary>
+    /// Two pictures side by side, each in its own half, at the same zoom and moved together, so the
+    /// same spot of both can be looked at. When already comparing, the zoom and position stay.
+    /// </summary>
+    public void SetCompare(CanvasBitmap left, CanvasBitmap right, string leftLabel, string rightLabel)
+    {
+        StopAnimation();
+        bool keep = _compare && _bitmap is not null && !_fit;
+        _compare = true;
+        _bitmap = left;
+        _second = right;
+        _leftLabel = leftLabel;
+        _rightLabel = rightLabel;
+        Message.Text = string.Empty;
+        if (keep)
+        {
+            ClampPan();
+        }
+        else
+        {
+            _rotation = 0;
+            _pan = Vector2.Zero;
+            _fit = true;
+            UpdateFit();
+        }
+
+        Surface.Invalidate();
+        ZoomChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Width of the area one picture is shown in (half the view when comparing).</summary>
+    private double PaneWidth => _compare && _second is not null ? Surface.ActualWidth / 2 : Surface.ActualWidth;
 
     public void ShowMessage(string text)
     {
@@ -161,6 +197,7 @@ public sealed partial class ImageView : UserControl
             var a = _bitmap.SizeInPixels;
             if (_second is null) return (a.Width, a.Height);
             var b = _second.SizeInPixels;
+            if (_compare) return (Math.Max(a.Width, b.Width), Math.Max(a.Height, b.Height));
             float h = Math.Max(a.Height, b.Height);
             return ((a.Width * h / Math.Max(1, a.Height)) + (b.Width * h / Math.Max(1, b.Height)), h);
         }
@@ -170,7 +207,7 @@ public sealed partial class ImageView : UserControl
     {
         if (_bitmap is null) return;
         var (w, h) = RotatedSize;
-        double viewW = Surface.ActualWidth * RasterScale;
+        double viewW = (PaneWidth - (_compare ? 8 : 0)) * RasterScale;
         double viewH = Surface.ActualHeight * RasterScale;
         if (viewW <= 0 || viewH <= 0 || w <= 0 || h <= 0) return;
 
@@ -185,7 +222,11 @@ public sealed partial class ImageView : UserControl
         newZoom = Math.Clamp(newZoom, MinZoom, MaxZoom);
 
         // Keep the image point under the anchor where it is.
-        var viewCenter = new Vector2((float)(Surface.ActualWidth / 2), (float)(Surface.ActualHeight / 2));
+        // When comparing, each half has its own centre; zoom around the one under the pointer.
+        float centerX = _compare && _second is not null
+            ? (float)(anchor.X < Surface.ActualWidth / 2 ? Surface.ActualWidth / 4 : Surface.ActualWidth * 3 / 4)
+            : (float)(Surface.ActualWidth / 2);
+        var viewCenter = new Vector2(centerX, (float)(Surface.ActualHeight / 2));
         var imageCenter = viewCenter + _pan;
         var p = new Vector2((float)anchor.X, (float)anchor.Y);
         float ratio = (float)(newZoom / _zoom);
@@ -203,7 +244,7 @@ public sealed partial class ImageView : UserControl
         if (_bitmap is null) return;
         var (w, h) = RotatedSize;
         float scale = (float)(_zoom / RasterScale);
-        float maxX = Math.Max(0, (((float)w * scale) - (float)Surface.ActualWidth) / 2);
+        float maxX = Math.Max(0, (((float)w * scale) - (float)PaneWidth) / 2);
         float maxY = Math.Max(0, (((float)h * scale) - (float)Surface.ActualHeight) / 2);
         _pan = new Vector2(Math.Clamp(_pan.X, -maxX, maxX), Math.Clamp(_pan.Y, -maxY, maxY));
     }
@@ -255,6 +296,12 @@ public sealed partial class ImageView : UserControl
             : _zoom >= 4 ? CanvasImageInterpolation.NearestNeighbor : CanvasImageInterpolation.Linear;
 
         var ds = args.DrawingSession;
+        if (_compare && _second is not null)
+        {
+            DrawCompare(sender, ds, scale, interpolation);
+            return;
+        }
+
         ds.Transform = transform;
         // Bitmaps are created at 96 DPI, so one DIP in bitmap space equals one image pixel.
         if (_second is null)
@@ -270,6 +317,44 @@ public sealed partial class ImageView : UserControl
         var secondRect = new Rect(_rightToLeft ? 0 : firstW, 0, secondW, contentH);
         ds.DrawImage(_bitmap, firstRect, new Rect(0, 0, size.Width, size.Height), 1f, interpolation);
         ds.DrawImage(_second, secondRect, new Rect(0, 0, other.Width, other.Height), 1f, interpolation);
+    }
+
+    private void DrawCompare(CanvasControl sender, CanvasDrawingSession ds, float scale, CanvasImageInterpolation interpolation)
+    {
+        float half = (float)(sender.ActualWidth / 2);
+        float height = (float)sender.ActualHeight;
+        for (int side = 0; side < 2; side++)
+        {
+            var bitmap = side == 0 ? _bitmap! : _second!;
+            var size = bitmap.SizeInPixels;
+            var pane = new Rect(side * half, 0, half, height);
+            ds.Transform = Matrix3x2.Identity;
+            using (ds.CreateLayer(1f, pane))
+            {
+                ds.Transform =
+                    Matrix3x2.CreateTranslation(-size.Width / 2f, -size.Height / 2f) *
+                    Matrix3x2.CreateRotation(_rotation * MathF.PI / 2) *
+                    Matrix3x2.CreateScale(scale) *
+                    Matrix3x2.CreateTranslation((side * half) + (half / 2) + _pan.X, (height / 2) + _pan.Y);
+                ds.DrawImage(bitmap, 0, 0, new Rect(0, 0, size.Width, size.Height), 1f, interpolation);
+            }
+        }
+
+        ds.Transform = Matrix3x2.Identity;
+        ds.DrawLine(half, 0, half, height, Windows.UI.Color.FromArgb(160, 255, 255, 255), 1.5f);
+
+        using var format = new Microsoft.Graphics.Canvas.Text.CanvasTextFormat { FontSize = 13, FontFamily = "Segoe UI", WordWrapping = Microsoft.Graphics.Canvas.Text.CanvasWordWrapping.NoWrap };
+        for (int side = 0; side < 2; side++)
+        {
+            string label = side == 0 ? _leftLabel : _rightLabel;
+            if (label.Length == 0) continue;
+            using var layout = new Microsoft.Graphics.Canvas.Text.CanvasTextLayout(ds, label, format, half - 32, 24) { TrimmingSign = Microsoft.Graphics.Canvas.Text.CanvasTrimmingSign.Ellipsis };
+            layout.TrimmingGranularity = Microsoft.Graphics.Canvas.Text.CanvasTextTrimmingGranularity.Character;
+            var box = layout.LayoutBounds;
+            float x = (side * half) + 12, y = 12;
+            ds.FillRoundedRectangle(x - 6, y - 3, (float)box.Width + 12, (float)box.Height + 6, 4, 4, Windows.UI.Color.FromArgb(170, 0, 0, 0));
+            ds.DrawTextLayout(layout, x, y, Windows.UI.Color.FromArgb(255, 255, 255, 255));
+        }
     }
 
     private void Surface_SizeChanged(object sender, SizeChangedEventArgs e)

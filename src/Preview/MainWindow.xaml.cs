@@ -39,6 +39,7 @@ public sealed partial class MainWindow : Window
         InitializeComponent();
         _viewerWindow = viewerWindow;
         LoadSpreadSettings();
+        SyncCompareMenu();
 
         // Modern window: content under the title bar, Mica behind it (Windows 11), the user's light/dark choice.
         ExtendsContentIntoTitleBar = true;
@@ -622,8 +623,9 @@ public sealed partial class MainWindow : Window
             error = ex.Message;
         }
 
-        // Two-page view: the next picture goes beside this one.
-        LoadedImage? partner = image is not null && token == _loadToken ? await SpreadPartnerAsync(image) : null;
+        // Compare view: the fixed picture on the left. Two-page view: the next picture beside this one.
+        LoadedImage? compareLeft = image is not null && token == _loadToken ? await CompareLeftAsync() : null;
+        LoadedImage? partner = image is not null && compareLeft is null && token == _loadToken ? await SpreadPartnerAsync(image) : null;
 
         // A newer navigation started while this one was decoding.
         if (token != _loadToken)
@@ -634,7 +636,11 @@ public sealed partial class MainWindow : Window
 
         _current = image;
         _shownPages = partner is null ? 1 : 2;
-        if (image is not null && partner is not null)
+        if (image is not null && compareLeft is not null)
+        {
+            Viewer.SetCompare(compareLeft.Bitmap, image.Bitmap, Path.GetFileName(_compareWith!), Path.GetFileName(path));
+        }
+        else if (image is not null && partner is not null)
         {
             Viewer.SetPages(image.Bitmap, partner.Bitmap, _spreadRightToLeft);
         }
@@ -653,7 +659,8 @@ public sealed partial class MainWindow : Window
         UpdateInfoPanel();
 
         // Pre-decode neighbours (two ahead in the direction you're going), release everything else.
-        var keep = new List<string>(4) { path };
+        var keep = new List<string>(6) { path };
+        if (_compareWith is not null) keep.Add(_compareWith);
         foreach (int offset in _spread
             ? (_direction >= 0 ? (ReadOnlySpan<int>)[1, 2, 3, -1, -2] : (ReadOnlySpan<int>)[1, -1, -2, -3])
             : _direction >= 0 ? (ReadOnlySpan<int>)[1, 2, -1] : (ReadOnlySpan<int>)[-1, -2, 1])
@@ -971,6 +978,12 @@ public sealed partial class MainWindow : Window
                 break;
             case VirtualKey.B when !ctrl:
                 ToggleSpread();
+                break;
+            case VirtualKey.C when !ctrl:
+                ToggleCompare();
+                break;
+            case VirtualKey.Escape when _compareWith is not null:
+                EndCompare();
                 break;
             case VirtualKey.Home:
                 GoTo(0);

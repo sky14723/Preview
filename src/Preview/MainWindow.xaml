@@ -204,6 +204,18 @@
                     <FontIcon Glyph="&#xE946;" />
                 </AppBarToggleButton.Icon>
             </AppBarToggleButton>
+            <AppBarButton x:Name="CompareButton" Label="비교" ToolTipService.ToolTip="사진 두 장 나란히 비교 (C)">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE89A;" />
+                </AppBarButton.Icon>
+                <AppBarButton.Flyout>
+                    <MenuFlyout>
+                        <ToggleMenuFlyoutItem x:Name="CompareItem" Click="Compare_Click" Text="이 사진을 왼쪽에 두고 비교 (C)" />
+                        <MenuFlyoutItem Click="ComparePick_Click" Text="다른 사진을 골라 왼쪽에 두기…" />
+                        <MenuFlyoutItem x:Name="CompareEndItem" Click="CompareEnd_Click" Text="비교 끝내기 (Esc)" />
+                    </MenuFlyout>
+                </AppBarButton.Flyout>
+            </AppBarButton>
             <AppBarButton x:Name="SpreadButton" Label="한 쪽" ToolTipService.ToolTip="두 쪽 보기 (B): 만화책·스캔한 책을 펼친 모양으로">
                 <AppBarButton.Icon>
                     <FontIcon Glyph="&#xE736;" />
