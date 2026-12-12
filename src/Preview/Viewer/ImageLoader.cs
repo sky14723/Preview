@@ -205,7 +205,7 @@ public static partial class ImageLoader
         {
             return new LoadedImage
             {
-                Bitmap = frames is { Count: > 1 } ? frames[0].Bitmap : CanvasBitmap.CreateFromSoftwareBitmap(device, pixels),
+                Bitmap = frames is { Count: > 1 } ? frames[0].Bitmap : FromPixels(device, pixels),
                 Frames = frames is { Count: > 1 } ? frames : null,
                 PixelWidth = width,
                 PixelHeight = height,
@@ -221,6 +221,21 @@ public static partial class ImageLoader
 
 public static partial class ImageLoader
 {
+    /// <summary>
+    /// A GPU bitmap at 96 DPI whatever the file says, so one unit is one pixel everywhere we draw.
+    /// (A 72-DPI PNG otherwise came out enlarged and cut off.)
+    /// </summary>
+    private static CanvasBitmap FromPixels(CanvasDevice device, SoftwareBitmap pixels)
+    {
+        if (pixels.DpiX != 96 || pixels.DpiY != 96)
+        {
+            pixels.DpiX = 96;
+            pixels.DpiY = 96;
+        }
+
+        return CanvasBitmap.CreateFromSoftwareBitmap(device, pixels);
+    }
+
     /// <summary>Animations bigger than this (all frames together) only show their first frame.</summary>
     private const long MaxAnimationBytes = 400L * 1024 * 1024;
 
@@ -275,7 +290,7 @@ public static partial class ImageLoader
                 int disposal = await PropertyAsync<byte>(props, "/grctlext/Disposal");
 
                 using var pixels = await frame.GetSoftwareBitmapAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied);
-                using var part = CanvasBitmap.CreateFromSoftwareBitmap(device, pixels);
+                using var part = FromPixels(device, pixels);
 
                 CanvasBitmap? saved = disposal == 3 ? CanvasBitmap.CreateFromBytes(device, canvas.GetPixelBytes(), (int)width, (int)height, Windows.Graphics.DirectX.DirectXPixelFormat.B8G8R8A8UIntNormalized) : null;
                 using (var ds = canvas.CreateDrawingSession()) ds.DrawImage(part, left, top);
@@ -320,7 +335,7 @@ public static partial class ImageLoader
             using var pixels = await decoder.GetSoftwareBitmapAsync(
                 BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied, transform,
                 ExifOrientationMode.RespectExifOrientation, ColorManagementMode.DoNotColorManage);
-            return CanvasBitmap.CreateFromSoftwareBitmap(device, pixels);
+            return FromPixels(device, pixels);
         }
     }
 }
