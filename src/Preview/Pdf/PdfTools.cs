@@ -9,7 +9,7 @@ namespace Preview.Pdf;
 /// PDF tools with PDFium: merge files, take pages out, rotate pages, and make a PDF from pictures.
 /// Always writes a new file; the originals are never changed.
 /// </summary>
-public static unsafe class PdfTools
+public static class PdfTools
 {
     public enum PageSize { Picture, A4 }
 
@@ -327,7 +327,7 @@ public static unsafe class PdfTools
         }
     }
 
-    private static void Save(nint doc, string output)
+    private static unsafe void Save(nint doc, string output)
     {
         string temp = output + ".tmp";
         using (var stream = new FileStream(temp, FileMode.Create, FileAccess.Write))
@@ -348,7 +348,7 @@ public static unsafe class PdfTools
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    private static int WriteBlock(Pdfium.FileWrite* self, void* data, uint size)
+    private static unsafe int WriteBlock(Pdfium.FileWrite* self, void* data, uint size)
     {
         try
         {
@@ -362,7 +362,7 @@ public static unsafe class PdfTools
         }
     }
 
-    private static bool LoadJpeg(nint page, nint image, byte[] data)
+    private static unsafe bool LoadJpeg(nint page, nint image, byte[] data)
     {
         fixed (byte* bytes = data)
         {
@@ -373,10 +373,10 @@ public static unsafe class PdfTools
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    private static int GetBlock(void* param, uint position, byte* buffer, uint size)
+    private static unsafe int GetBlock(void* param, uint position, byte* buffer, uint size)
     {
         // Param points at the JPEG bytes, pinned for as long as LoadJpeg runs (the "Inline" load copies them).
-        Buffer.MemoryCopy((byte*)param + position, buffer, size, size);
+        System.Buffer.MemoryCopy((byte*)param + position, buffer, size, size);
         return 1;
     }
 
