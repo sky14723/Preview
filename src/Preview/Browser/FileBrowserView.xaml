@@ -305,6 +305,11 @@
                             <RadioMenuFlyoutItem x:Name="ThemeDark" Click="Theme_Click" GroupName="Theme" Tag="Dark" Text="어둡게" />
                         </MenuFlyoutSubItem>
                         <MenuFlyoutSeparator />
+                        <MenuFlyoutItem Click="Duplicates_Click" Text="중복 사진 찾기…">
+                            <MenuFlyoutItem.Icon>
+                                <FontIcon Glyph="&#xE8B9;" />
+                            </MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
                         <MenuFlyoutItem Click="QrCode_Click" Text="QR 코드 만들기…">
                             <MenuFlyoutItem.Icon>
                                 <FontIcon Glyph="&#xED14;" />

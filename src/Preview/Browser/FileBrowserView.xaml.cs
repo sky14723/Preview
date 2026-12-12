@@ -501,6 +501,12 @@ public sealed partial class FileBrowserView : UserControl
 
     private async void About_Click(object sender, RoutedEventArgs e) => await AboutDialog.ShowAsync(XamlRoot);
 
+    private void Duplicates_Click(object sender, RoutedEventArgs e)
+    {
+        if (_current is null) StatusText.Text = "중복을 찾을 폴더를 먼저 여세요.";
+        else Imaging.DuplicatesWindow.Open(_current, OwnerWindow);
+    }
+
     private async void QrCode_Click(object sender, RoutedEventArgs e) => Imaging.QrCodeWindow.Open(await Imaging.QrCodeWindow.ClipboardUrlAsync());
 
     private async void DefaultApp_Click(object sender, RoutedEventArgs e) => await FileAssociationDialog.ShowAsync(XamlRoot);
