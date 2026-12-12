@@ -208,7 +208,36 @@ public sealed partial class ImageView : UserControl
         _pan = new Vector2(Math.Clamp(_pan.X, -maxX, maxX), Math.Clamp(_pan.Y, -maxY, maxY));
     }
 
+    /// <summary>The graphics device was lost (driver update, GPU reset, sleep): pictures must be decoded again.</summary>
+    public event EventHandler? DeviceLost;
+
     private void Surface_Draw(CanvasControl sender, CanvasDrawEventArgs args)
+    {
+        // An exception thrown out of Win2D's Draw ends the whole app (a "stowed exception"),
+        // so drawing problems are caught here and the picture is reloaded or a message shown.
+        try
+        {
+            Draw(sender, args);
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.Write($"image draw: {ex}");
+            CrashLog.Write(ex);
+            StopAnimation();
+            _bitmap = null;
+            _second = null;
+            if (sender.Device.IsDeviceLost(ex.HResult))
+            {
+                DispatcherQueue.TryEnqueue(() => DeviceLost?.Invoke(this, EventArgs.Empty));
+            }
+            else
+            {
+                Message.Text = $"그림을 그리지 못했어요.\n{ex.Message}";
+            }
+        }
+    }
+
+    private void Draw(CanvasControl sender, CanvasDrawEventArgs args)
     {
         if (_bitmap is null) return;
 

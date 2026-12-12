@@ -93,6 +93,12 @@ public sealed partial class MainWindow : Window
 
         ThumbList.ItemsSource = _thumbs;
         Viewer.ZoomChanged += (_, _) => UpdateStatus();
+        Viewer.DeviceLost += (_, _) =>
+        {
+            // Pictures decoded for the lost graphics device can't be drawn any more: decode again.
+            _cache.Clear();
+            if (_nav.Current is not null) _ = ShowCurrentAsync();
+        };
         Browser.FileOpenRequested += (_, path) => OpenInNewWindow(path);
         Browser.EditRequested += (_, path) =>
         {

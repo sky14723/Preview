@@ -88,10 +88,19 @@ public sealed partial class MusicPlayerWindow
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
     private static unsafe nint NoMaximizeProc(nint hwnd, uint msg, nint wParam, nint lParam, nuint id, nuint data)
     {
-        if (msg == 0x0082 /* WM_NCDESTROY */) RemoveWindowSubclass(hwnd, &NoMaximizeProc, SubclassId);
-        if (msg == WM_NCLBUTTONDBLCLK) return 0;
-        if (hwnd == s_playerHwnd && HandleTaskbarMessage(msg, wParam)) return 0;
-        if (msg == WM_SYSCOMMAND && ((int)wParam & 0xFFF0) == SC_MAXIMIZE) return 0;
+        // A .NET exception must never leave a window procedure: Windows ends the app (0xC000041D).
+        try
+        {
+            if (msg == 0x0082 /* WM_NCDESTROY */) RemoveWindowSubclass(hwnd, &NoMaximizeProc, SubclassId);
+            if (msg == WM_NCLBUTTONDBLCLK) return 0;
+            if (hwnd == s_playerHwnd && HandleTaskbarMessage(msg, wParam)) return 0;
+            if (msg == WM_SYSCOMMAND && ((int)wParam & 0xFFF0) == SC_MAXIMIZE) return 0;
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.Write($"window proc: {ex.Message}");
+        }
+
         return DefSubclassProc(hwnd, msg, wParam, lParam);
     }
 
