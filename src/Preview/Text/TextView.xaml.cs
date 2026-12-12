@@ -69,6 +69,9 @@ public sealed partial class TextView : UserControl
         SourceToggle.IsChecked = false;
         SourceToggle.Visibility = _kind == Kind.Plain ? Visibility.Collapsed : Visibility.Visible;
         SourceToggle.Label = _kind == Kind.Markdown ? "원문 보기" : "원본 그대로 보기";
+        ResetTree();
+        TreeToggle.Visibility = _kind == Kind.Code ? Visibility.Visible : Visibility.Collapsed;
+        TreeToggle.IsChecked = _kind == Kind.Code && TreePreferred;
         UpdateOpenInAppButton(path);
 
         TextContent content;
@@ -133,16 +136,35 @@ public sealed partial class TextView : UserControl
     {
         Editor.Visibility = Visibility.Visible;
         RichScroller.Visibility = Visibility.Collapsed;
+        TreePanel.Visibility = Visibility.Collapsed;
     }
 
     private async Task ShowCurrentViewAsync()
     {
         int token = ++_renderToken;
+        if (SourceToggle.IsChecked == true) TreeToggle.IsChecked = false;
         if (!ShowsFormatted)
         {
             ShowEditor();
             return;
         }
+
+        if (ShowsTree)
+        {
+            try
+            {
+                if (await ShowTreeAsync(token)) return;
+            }
+            catch (Exception ex)
+            {
+                Diagnostics.Write($"tree view: {ex.Message}");
+            }
+
+            if (token != _renderToken) return;
+            TreeToggle.IsChecked = false;
+        }
+
+        TreePanel.Visibility = Visibility.Collapsed;
 
         string text = Editor.Text.Replace("\r\n", "\n").Replace('\r', '\n');
         string? folder = _path is null ? null : Path.GetDirectoryName(_path);
@@ -197,6 +219,7 @@ public sealed partial class TextView : UserControl
         Editor.IsReadOnly = !on;
         SaveButton.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
         SourceToggle.IsEnabled = !on;
+        TreeToggle.IsEnabled = !on;
         if (!on) _dirty = false;
         if (on) UpdateTitleNote();
     }
@@ -315,6 +338,7 @@ public sealed partial class TextView : UserControl
         SetEditing(false);
         SetEditorText(string.Empty);
         RichScroller.Content = null;
+        ResetTree();
     }
 
     // ---- Keys and toolbar ---------------------------------------------------------
@@ -331,6 +355,9 @@ public sealed partial class TextView : UserControl
                 break;
             case VirtualKey.F3:
                 Find(forward: !shift);
+                break;
+            case VirtualKey.T when ctrl:
+                ToggleTree();
                 break;
             case VirtualKey.G when ctrl:
                 _ = GoToLineAsync();
@@ -570,7 +597,8 @@ public sealed partial class TextView : UserControl
     /// <summary>Gives keyboard focus to this screen so its shortcuts work right away.</summary>
     public void FocusContent()
     {
-        if (RichScroller.Visibility == Visibility.Visible) RichScroller.Focus(FocusState.Programmatic);
+        if (TreePanel.Visibility == Visibility.Visible) Tree.Focus(FocusState.Programmatic);
+        else if (RichScroller.Visibility == Visibility.Visible) RichScroller.Focus(FocusState.Programmatic);
         else Editor.Focus(FocusState.Programmatic);
     }
 

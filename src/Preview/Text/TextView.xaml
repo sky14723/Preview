@@ -39,6 +39,11 @@
                     <FontIcon Glyph="&#xE943;" />
                 </AppBarToggleButton.Icon>
             </AppBarToggleButton>
+            <AppBarToggleButton x:Name="TreeToggle" Click="Tree_Click" Label="구조 보기" ToolTipService.ToolTip="단계별로 접고 펴서 보기 (Ctrl+T)" Visibility="Collapsed">
+                <AppBarToggleButton.Icon>
+                    <FontIcon Glyph="&#xE8FD;" />
+                </AppBarToggleButton.Icon>
+            </AppBarToggleButton>
             <AppBarButton x:Name="OpenInAppButton" Click="OpenInApp_Click" Label="기본 앱으로 열기" ToolTipService.ToolTip="Windows 기본 앱으로 열기">
                 <AppBarButton.Icon>
                     <FontIcon Glyph="&#xE8A7;" />
@@ -104,6 +109,53 @@
             HorizontalScrollMode="Auto"
             IsTabStop="True"
             Visibility="Collapsed" />
+
+        <!-- Structure view: JSON/XML as a tree with +/- to open and close each level. -->
+        <Grid x:Name="TreePanel" Grid.Row="1" Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <StackPanel Padding="16,6,16,2" Orientation="Horizontal" Spacing="6">
+                <Button Click="TreeExpandAll_Click" ToolTipService.ToolTip="모든 단계 펼치기">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon FontSize="12" Glyph="&#xE710;" />
+                        <TextBlock Text="모두 펼치기" />
+                    </StackPanel>
+                </Button>
+                <Button Click="TreeCollapseAll_Click" ToolTipService.ToolTip="맨 위 단계만 남기고 접기">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon FontSize="12" Glyph="&#xE738;" />
+                        <TextBlock Text="모두 접기" />
+                    </StackPanel>
+                </Button>
+                <Button Click="TreeCopy_Click" ToolTipService.ToolTip="고른 항목의 내용 복사 (Ctrl+C)">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon FontSize="12" Glyph="&#xE8C8;" />
+                        <TextBlock Text="내용 복사" />
+                    </StackPanel>
+                </Button>
+                <Button Click="TreeCopyPath_Click" ToolTipService.ToolTip="고른 항목의 경로 복사">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon FontSize="12" Glyph="&#xE71B;" />
+                        <TextBlock Text="경로 복사" />
+                    </StackPanel>
+                </Button>
+                <TextBlock x:Name="TreePathText" Margin="10,0,0,0" VerticalAlignment="Center" FontSize="12" Opacity="0.7" TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+            <TreeView
+                x:Name="Tree"
+                Grid.Row="1"
+                Padding="8,4"
+                CanDragItems="False"
+                CanReorderItems="False"
+                Expanding="Tree_Expanding"
+                FontFamily="Cascadia Mono, Consolas, Malgun Gothic"
+                ItemInvoked="Tree_ItemInvoked"
+                KeyDown="Tree_KeyDown"
+                RightTapped="Tree_RightTapped"
+                SelectionMode="Single" />
+        </Grid>
 
         <!-- Find bar (Ctrl+F) -->
         <Border
