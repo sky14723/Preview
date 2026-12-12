@@ -5,6 +5,9 @@
     <TargetFramework>net10.0-windows</TargetFramework>
     <RootNamespace>Preview.Updater</RootNamespace>
     <AssemblyName>PreviewUpdater</AssemblyName>
+    <!-- Part of the Preview product (one product name for code signing). -->
+    <Product>Preview</Product>
+    <Copyright>Copyright (c) 2026 sky14723. MIT License.</Copyright>
     <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>

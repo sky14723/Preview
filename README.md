@@ -5,6 +5,7 @@
 - **기술:** C# · .NET 10 · WinUI 3 (Windows App SDK) · Win2D · Native AOT
 - **지원 OS:** Windows 10 (1809) 이상, x64 / ARM64
 - 웹뷰를 쓰지 않고, 별도 런타임 설치 없이 폴더째 복사해서 실행할 수 있어요.
+- **라이선스:** [MIT](LICENSE) · **Code signing policy:** [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md) (Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org)) · **개인정보:** [PRIVACY.md](PRIVACY.md)
 
 ## 화면 디자인
 

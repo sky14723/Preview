@@ -7,6 +7,8 @@
     <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
     <RootNamespace>Preview</RootNamespace>
     <AssemblyName>Preview</AssemblyName>
+    <Product>Preview</Product>
+    <Copyright>Copyright (c) 2026 sky14723. MIT License.</Copyright>
     <!-- Release builds override this from the git tag (v1.2.3 -> 1.2.3). -->
     <Version>1.0.8</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
