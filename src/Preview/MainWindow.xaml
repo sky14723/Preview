@@ -204,6 +204,11 @@
                     <FontIcon Glyph="&#xE946;" />
                 </AppBarToggleButton.Icon>
             </AppBarToggleButton>
+            <AppBarButton Click="RecognizeText_Click" Label="글자 인식" ToolTipService.ToolTip="사진 속 글자를 읽어서 복사할 수 있게 (Windows 글자 인식)">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE8D2;" />
+                </AppBarButton.Icon>
+            </AppBarButton>
             <AppBarButton x:Name="CompareButton" Label="비교" ToolTipService.ToolTip="사진 두 장 나란히 비교 (C)">
                 <AppBarButton.Icon>
                     <FontIcon Glyph="&#xE89A;" />

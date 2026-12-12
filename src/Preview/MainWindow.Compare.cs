@@ -60,6 +60,12 @@ public sealed partial class MainWindow
 
     private void ComparePick_Click(object sender, RoutedEventArgs e) => _ = PickCompareAsync();
 
+    private async void RecognizeText_Click(object sender, RoutedEventArgs e)
+    {
+        if (_nav.Current is not { } path || Root.XamlRoot is null) return;
+        await Imaging.TextRecognition.ShowAsync(Root.XamlRoot, Path.GetFileName(path), () => Imaging.TextRecognition.FromFileAsync(path));
+    }
+
     private void CompareEnd_Click(object sender, RoutedEventArgs e) => EndCompare();
 
     /// <summary>The left picture for the compare view, or null when not comparing (or it can't be read).</summary>

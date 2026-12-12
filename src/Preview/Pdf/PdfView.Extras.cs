@@ -111,6 +111,21 @@ public sealed partial class PdfView
         CopyText(text, $"{page + 1}쪽");
     }
 
+    /// <summary>OCR of the current page: renders it at about 300 DPI and reads it with Windows' recognizer.</summary>
+    private async void RecognizeText_Click(object sender, RoutedEventArgs e)
+    {
+        if (_doc is not { } doc || XamlRoot is null) return;
+        int index = CurrentPageIndex();
+        var points = _pages[index].PointSize;
+        double scale = Math.Min(300.0 / 72, Imaging.TextRecognition.MaxDimension / Math.Max(1, Math.Max(points.Width, points.Height)));
+        int width = Math.Max(1, (int)(points.Width * scale)), height = Math.Max(1, (int)(points.Height * scale));
+        await Imaging.TextRecognition.ShowAsync(XamlRoot, $"{index + 1}쪽", async () =>
+        {
+            byte[] pixels = await Task.Run(() => doc.RenderPage(index, width, height, null, null));
+            return await Imaging.TextRecognition.FromPixelsAsync(pixels, width, height);
+        });
+    }
+
     private void CopyText(string text, string what)
     {
         if (string.IsNullOrWhiteSpace(text))

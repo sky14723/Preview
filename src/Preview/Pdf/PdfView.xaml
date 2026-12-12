@@ -94,6 +94,11 @@
                     <FontIcon Glyph="&#xE8E9;" />
                 </AppBarToggleButton.Icon>
             </AppBarToggleButton>
+            <AppBarButton Click="RecognizeText_Click" Label="글자 인식" ToolTipService.ToolTip="스캔한 PDF처럼 그림으로 된 쪽의 글자를 읽어요 (Windows 글자 인식)">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE8D2;" />
+                </AppBarButton.Icon>
+            </AppBarButton>
             <AppBarButton Click="CopyPageText_Click" Label="쪽 글자 복사" ToolTipService.ToolTip="지금 쪽의 글자를 모두 복사">
                 <AppBarButton.Icon>
                     <FontIcon Glyph="&#xE8C8;" />
