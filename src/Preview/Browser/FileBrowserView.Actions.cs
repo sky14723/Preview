@@ -118,6 +118,16 @@ public sealed partial class FileBrowserView
             menu.Items.Add(Item("이미지 변환…", "\uE8AB", () => _ = ConvertSelectedAsync()));
         }
 
+        int pdfCount = entries.Count(IsPdf);
+        if (pdfCount >= 2) menu.Items.Add(Item("PDF 합치기…", "\uEA90", () => _ = MergePdfsAsync()));
+        if (pdfCount == 1 && entries.Count == 1)
+        {
+            menu.Items.Add(Item("쪽 뽑기·나누기…", "\uEA90", () => _ = ExtractPdfAsync()));
+            menu.Items.Add(Item("쪽 돌리기…", "\uE7AD", () => _ = RotatePdfAsync()));
+        }
+
+        if (entries.Count(IsPicture) >= 1 && entries.All(x => !x.IsFolder)) menu.Items.Add(Item("사진으로 PDF 만들기…", "\uEA90", () => _ = PicturesToPdfAsync()));
+
         var archives = entries.Where(x => !x.IsFolder && Archives.ArchiveStore.IsArchive(x.FullPath)).ToList();
         if (archives.Count > 0)
         {

@@ -269,6 +269,21 @@
                     <TextBlock Text="이미지 변환" />
                 </StackPanel>
             </Button>
+            <Button Style="{StaticResource ToolButtonStyle}" ToolTipService.ToolTip="PDF 합치기, 쪽 뽑기·나누기, 쪽 돌리기, 사진으로 PDF 만들기">
+                <StackPanel Spacing="4">
+                    <FontIcon FontSize="20" Glyph="&#xEA90;" />
+                    <TextBlock Text="PDF 도구" />
+                </StackPanel>
+                <Button.Flyout>
+                    <MenuFlyout Placement="BottomEdgeAlignedLeft" Opening="PdfTools_Opening">
+                        <MenuFlyoutItem x:Name="PdfMergeItem" Click="PdfMerge_Click" Text="PDF 합치기 (PDF 여러 개)" />
+                        <MenuFlyoutItem x:Name="PdfExtractItem" Click="PdfExtract_Click" Text="쪽 뽑기·나누기 (PDF 1개)" />
+                        <MenuFlyoutItem x:Name="PdfRotateItem" Click="PdfRotate_Click" Text="쪽 돌리기 (PDF 1개)" />
+                        <MenuFlyoutSeparator />
+                        <MenuFlyoutItem x:Name="PdfPicturesItem" Click="PdfPictures_Click" Text="사진으로 PDF 만들기 (사진 여러 장)" />
+                    </MenuFlyout>
+                </Button.Flyout>
+            </Button>
             <Button Click="QrCode_Click" Style="{StaticResource ToolButtonStyle}" ToolTipService.ToolTip="글자·인터넷 주소·와이파이 정보로 QR 코드 만들기">
                 <StackPanel Spacing="4">
                     <FontIcon FontSize="20" Glyph="&#xED14;" />

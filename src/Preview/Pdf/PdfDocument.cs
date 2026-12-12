@@ -27,15 +27,19 @@ public sealed class PdfDocument : IDisposable
 
     public int PageCount => PageSizes.Count;
 
+    /// <summary>Starts PDFium once. Call inside <see cref="Gate"/>.</summary>
+    internal static void EnsureLibrary()
+    {
+        if (s_initialized) return;
+        Pdfium.FPDF_InitLibrary();
+        s_initialized = true;
+    }
+
     public static Task<PdfDocument> OpenAsync(string path, string? password = null) => Task.Run(() =>
     {
         lock (Gate)
         {
-            if (!s_initialized)
-            {
-                Pdfium.FPDF_InitLibrary();
-                s_initialized = true;
-            }
+            EnsureLibrary();
 
             nint doc = Pdfium.FPDF_LoadDocument(path, password);
             if (doc == 0)

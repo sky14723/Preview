@@ -124,4 +124,62 @@ internal static partial class Pdfium
 
     [LibraryImport(Lib)]
     public static partial int FPDF_DeviceToPage(nint page, int startX, int startY, int sizeX, int sizeY, int rotate, int deviceX, int deviceY, out double pageX, out double pageY);
+
+    // ---- Editing (PDF tools: merge, extract, rotate, pictures to PDF) ----
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct FileWrite
+    {
+        public int Version;
+        public delegate* unmanaged[Cdecl]<FileWrite*, void*, uint, int> WriteBlock;
+
+        /// <summary>Not part of PDFium's struct: our GCHandle to the output stream, read back in the callback.</summary>
+        public nint Stream;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct PdfFileAccess
+    {
+        public uint FileLength;
+        public delegate* unmanaged[Cdecl]<void*, uint, byte*, uint, int> GetBlock;
+        public void* Param;
+    }
+
+    public const uint FPDF_NO_INCREMENTAL = 2;
+
+    [LibraryImport(Lib)]
+    public static partial nint FPDF_CreateNewDocument();
+
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
+    public static partial int FPDF_ImportPages(nint destDocument, nint sourceDocument, string? pageRange, int index);
+
+    [LibraryImport(Lib)]
+    public static unsafe partial int FPDF_SaveAsCopy(nint document, FileWrite* fileWrite, uint flags);
+
+    [LibraryImport(Lib)]
+    public static partial int FPDFPage_GetRotation(nint page);
+
+    [LibraryImport(Lib)]
+    public static partial void FPDFPage_SetRotation(nint page, int rotate);
+
+    [LibraryImport(Lib)]
+    public static partial nint FPDFPage_New(nint document, int pageIndex, double width, double height);
+
+    [LibraryImport(Lib)]
+    public static partial nint FPDFPageObj_NewImageObj(nint document);
+
+    [LibraryImport(Lib)]
+    public static unsafe partial int FPDFImageObj_LoadJpegFileInline(nint* pages, int count, nint imageObject, PdfFileAccess* file);
+
+    [LibraryImport(Lib)]
+    public static partial int FPDFImageObj_SetMatrix(nint imageObject, double a, double b, double c, double d, double e, double f);
+
+    [LibraryImport(Lib)]
+    public static partial void FPDFPage_InsertObject(nint page, nint pageObject);
+
+    [LibraryImport(Lib)]
+    public static partial int FPDFPage_GenerateContent(nint page);
+
+    [LibraryImport(Lib)]
+    public static partial void FPDFPageObj_Destroy(nint pageObject);
 }
