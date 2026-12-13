@@ -70,8 +70,9 @@ public static unsafe partial class DefaultApp
 
         fixed (char* file = sample)
         {
-            // OAIF_ALLOW_REGISTRATION | OAIF_REGISTER_EXT | OAIF_FORCE_REGISTRATION; no OAIF_EXEC so nothing opens.
-            var info = new OPENASINFO { pcszFile = file, oaifInFlags = 0x1 | 0x2 | 0x8 };
+            // OAIF_ALLOW_REGISTRATION only: the "always" choice in the picker sets the default. Asking Windows to
+            // register it for us (REGISTER_EXT / FORCE_REGISTRATION) only shows "go to Settings" on Windows 10/11.
+            var info = new OPENASINFO { pcszFile = file, oaifInFlags = 0x1 };
             int hr = SHOpenWithDialog(owner, &info);
             return hr >= 0;
         }
