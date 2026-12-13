@@ -48,6 +48,35 @@ public static unsafe partial class DefaultApp
         }
     }
 
+    /// <summary>
+    /// Windows' own "always open .xxx with" picker for one extension. Windows lets only the user make an app the
+    /// default, so this is the quickest honest way: Preview is listed on top and one click sets it.
+    /// Returns false when the user closed the picker (stop asking about the rest).
+    /// </summary>
+    public static bool ChooseDefault(string ext, nint owner)
+    {
+        string sample;
+        try
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "Preview", "assoc");
+            Directory.CreateDirectory(folder);
+            sample = Path.Combine(folder, "Preview" + ext);
+            if (!File.Exists(sample)) File.WriteAllBytes(sample, []);
+        }
+        catch
+        {
+            sample = "Preview" + ext;
+        }
+
+        fixed (char* file = sample)
+        {
+            // OAIF_ALLOW_REGISTRATION | OAIF_REGISTER_EXT | OAIF_FORCE_REGISTRATION; no OAIF_EXEC so nothing opens.
+            var info = new OPENASINFO { pcszFile = file, oaifInFlags = 0x1 | 0x2 | 0x8 };
+            int hr = SHOpenWithDialog(owner, &info);
+            return hr >= 0;
+        }
+    }
+
     /// <summary>Opens <paramref name="path"/> in its default app; if that is Preview itself (or there is none),
     /// shows Windows' "open with" picker instead.</summary>
     public static void Open(string path, nint owner)
