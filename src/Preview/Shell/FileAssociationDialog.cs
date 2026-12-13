@@ -15,8 +15,8 @@ public static class FileAssociationDialog
         var panel = new StackPanel { Spacing = 14 };
         panel.Children.Add(new TextBlock
         {
-            Text = "Preview로 열 파일 형식을 고르세요. '적용'을 누르면 Windows에 등록하고, 아직 다른 앱으로 열리는 형식만 골라 " +
-                   "Windows 선택 창을 차례로 띄워요. Windows는 앱이 스스로 기본 앱이 되는 걸 막아두어서, 창마다 Preview를 한 번씩 눌러 주셔야 해요.",
+            Text = "Preview로 열 파일 형식을 고르세요. '적용'을 누르면 고른 형식을 한 번에 Preview로 열리게 바꿔요. " +
+                   "Windows가 보호하는 몇몇 형식(새 Windows의 .pdf 등)만 따로 한 번씩 골라 주셔야 해요. 체크를 풀면 원래 앱으로 돌아가요.",
             TextWrapping = TextWrapping.Wrap,
             Opacity = 0.8,
         });
@@ -85,7 +85,11 @@ public static class FileAssociationDialog
                 case ContentDialogResult.Primary:
                     var selected = boxes.Where(b => b.Box.IsChecked == true).Select(b => b.Ext).ToHashSet(StringComparer.OrdinalIgnoreCase);
                     await Task.Run(() => FileAssociation.Apply(selected));
-                    if (selected.Count > 0) await SetDefaultsAsync(root, owner, selected);
+                    if (selected.Count > 0)
+                    {
+                        var left = await Task.Run(() => FileAssociation.MakeDefault(selected));
+                        await SetDefaultsAsync(root, owner, selected.Count, left);
+                    }
                     break;
                 case ContentDialogResult.Secondary:
                     await Task.Run(FileAssociation.Unregister);
@@ -107,12 +111,11 @@ public static class FileAssociationDialog
     }
 
     /// <summary>Asks Windows, one extension at a time, to make Preview the default (only the ones that aren't yet).</summary>
-    private static async Task SetDefaultsAsync(XamlRoot root, nint owner, IReadOnlyCollection<string> selected)
+    private static async Task SetDefaultsAsync(XamlRoot root, nint owner, int total, List<string> pending)
     {
-        var pending = selected.Where(ext => !DefaultApp.For("a" + ext).IsPreview).OrderBy(ext => ext, StringComparer.OrdinalIgnoreCase).ToList();
         if (pending.Count == 0)
         {
-            await Message(root, "고른 형식은 모두 이미 Preview로 열려요.");
+            await Message(root, $"{total}개 형식 모두 이제 Preview로 열려요.");
             return;
         }
 
@@ -122,7 +125,7 @@ public static class FileAssociationDialog
             Title = "기본 앱으로 지정",
             Content = new TextBlock
             {
-                Text = $"{pending.Count}개 형식이 아직 다른 앱으로 열려요 ({string.Join(", ", pending.Take(12))}{(pending.Count > 12 ? " …" : "")}).\n\n" +
+                Text = $"{total - pending.Count}개는 Preview로 바꿨어요. {pending.Count}개 형식은 Windows가 보호해서 아직 다른 앱으로 열려요 ({string.Join(", ", pending.Take(12))}{(pending.Count > 12 ? " …" : "")}).\n\n" +
                        "'시작'을 누르면 Windows 선택 창이 형식마다 차례로 떠요. 목록에서 Preview를 고르고 '항상'(또는 확인)을 누르세요. " +
                        "중간에 창을 닫으면 거기서 멈춰요.",
                 TextWrapping = TextWrapping.Wrap,

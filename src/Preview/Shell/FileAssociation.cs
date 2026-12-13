@@ -17,6 +17,8 @@ public static class FileAssociation
     private const string CapabilitiesKey = @"Software\Preview\Capabilities";
     private const string ClassesKey = @"Software\Classes";
     private const string ApplicationKey = @"Software\Classes\Applications\Preview.exe";
+    private const string BackupKey = @"Software\Preview\AssociationBackup";
+    private const string FileExtsKey = @"Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts";
 
     public static readonly FileTypeGroup[] Groups =
     [
@@ -113,6 +115,7 @@ public static class FileAssociation
                 }
                 else
                 {
+                    RestoreDefault(ext, group.ProgId);
                     openWith.DeleteValue(group.ProgId, throwOnMissingValue: false);
                     supported.DeleteValue(ext, throwOnMissingValue: false);
                     assoc.DeleteValue(ext, throwOnMissingValue: false);
@@ -136,6 +139,7 @@ public static class FileAssociation
         {
             foreach (string ext in group.Extensions)
             {
+                RestoreDefault(ext, group.ProgId);
                 using var openWith = cu.OpenSubKey($@"{ClassesKey}\{ext}\OpenWithProgids", writable: true);
                 openWith?.DeleteValue(group.ProgId, throwOnMissingValue: false);
             }
@@ -144,13 +148,81 @@ public static class FileAssociation
         }
 
         cu.DeleteSubKeyTree(ApplicationKey, throwOnMissingSubKey: false);
-        cu.DeleteSubKeyTree(@"Software\Preview", throwOnMissingSubKey: false);
+        cu.DeleteSubKeyTree(CapabilitiesKey, throwOnMissingSubKey: false);
+        cu.DeleteSubKeyTree(BackupKey, throwOnMissingSubKey: false);
         using (var registered = cu.OpenSubKey(@"Software\RegisteredApplications", writable: true))
         {
             registered?.DeleteValue(AppName, throwOnMissingValue: false);
         }
 
         Native.SHChangeNotify(Native.SHCNE_ASSOCCHANGED, 0, 0, 0);
+    }
+
+    /// <summary>
+    /// Makes Preview the default for these extensions the way 7-Zip and Bandizip do: the extension's own
+    /// per-user default points at Preview's type, and the old "user choice" is removed so Windows uses it.
+    /// Returns the extensions that still open elsewhere (Windows protects a few, such as .pdf on newer builds).
+    /// </summary>
+    public static List<string> MakeDefault(IReadOnlySet<string> selected)
+    {
+        var cu = Registry.CurrentUser;
+        using var backup = cu.CreateSubKey(BackupKey);
+        foreach (var group in Groups)
+        {
+            foreach (string ext in group.Extensions)
+            {
+                if (!selected.Contains(ext)) continue;
+                try
+                {
+                    using var extKey = cu.CreateSubKey($@"{ClassesKey}\{ext}");
+                    string? old = extKey.GetValue(null) as string;
+                    if (!string.Equals(old, group.ProgId, StringComparison.OrdinalIgnoreCase) && backup.GetValue(ext) is null)
+                    {
+                        backup.SetValue(ext, old ?? string.Empty);
+                    }
+
+                    extKey.SetValue(null, group.ProgId);
+                }
+                catch (Exception ex)
+                {
+                    Diagnostics.Write($"association {ext}: {ex.Message}");
+                }
+
+                foreach (string choice in new[] { "UserChoice", "UserChoiceLatest" })
+                {
+                    try
+                    {
+                        cu.DeleteSubKeyTree($@"{FileExtsKey}\{ext}\{choice}", throwOnMissingSubKey: false);
+                    }
+                    catch (Exception ex)
+                    {
+                        Diagnostics.Write($"association {ext} {choice}: {ex.Message}");
+                    }
+                }
+            }
+        }
+
+        Native.SHChangeNotify(Native.SHCNE_ASSOCCHANGED, 0, 0, 0);
+        return selected.Where(ext => !DefaultApp.For("a" + ext).IsPreview).OrderBy(ext => ext, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    /// <summary>Gives an extension back its earlier default if it still points at Preview.</summary>
+    private static void RestoreDefault(string ext, string progId)
+    {
+        try
+        {
+            var cu = Registry.CurrentUser;
+            using var extKey = cu.OpenSubKey($@"{ClassesKey}\{ext}", writable: true);
+            if (extKey is null || !string.Equals(extKey.GetValue(null) as string, progId, StringComparison.OrdinalIgnoreCase)) return;
+            using var backup = cu.OpenSubKey(BackupKey, writable: true);
+            if (backup?.GetValue(ext) is string old && old.Length > 0) extKey.SetValue(null, old);
+            else extKey.DeleteValue(string.Empty, throwOnMissingValue: false);
+            backup?.DeleteValue(ext, throwOnMissingValue: false);
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.Write($"association restore {ext}: {ex.Message}");
+        }
     }
 
     /// <summary>Opens Settings &gt; Default apps, on Windows 11 directly at Preview's page.</summary>
