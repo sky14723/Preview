@@ -192,7 +192,7 @@ public static class FileAssociation
                 {
                     try
                     {
-                        cu.DeleteSubKeyTree($@"{FileExtsKey}\{ext}\{choice}", throwOnMissingSubKey: false);
+                        DeleteKeyOnly(cu, $@"{FileExtsKey}\{ext}\{choice}");
                     }
                     catch (Exception ex)
                     {
@@ -204,6 +204,23 @@ public static class FileAssociation
 
         Native.SHChangeNotify(Native.SHCNE_ASSOCCHANGED, 0, 0, 0);
         return selected.Where(ext => !DefaultApp.For("a" + ext).IsPreview).OrderBy(ext => ext, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    /// <summary>
+    /// Deletes a key (and any child keys) asking only for delete rights. Windows denies "set value" on the
+    /// UserChoice key, and DeleteSubKeyTree opens it for writing first, so it always failed there.
+    /// </summary>
+    private static void DeleteKeyOnly(RegistryKey root, string path)
+    {
+        string[] children;
+        using (var key = root.OpenSubKey(path, writable: false))
+        {
+            if (key is null) return;
+            children = key.GetSubKeyNames();
+        }
+
+        foreach (string child in children) DeleteKeyOnly(root, $@"{path}\{child}");
+        root.DeleteSubKey(path, throwOnMissingSubKey: false);
     }
 
     /// <summary>Gives an extension back its earlier default if it still points at Preview.</summary>
